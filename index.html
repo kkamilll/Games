@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="description" content="Browser games — Hangman, Ludo, and Super Farmer." />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎮</text></svg>"
+    />
+    <title>Games</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <main class="container">
+      <header class="header">
+        <h1>Games</h1>
+        <p class="subtitle">Choose a game to play locally or online.</p>
+      </header>
+
+      <section class="grid" aria-label="Games">
+        <a class="card" href="./hangman/">
+          <span class="icon" aria-hidden="true">⚡</span>
+          <div class="card-body">
+            <h2>Hangman</h2>
+            <p>Online 2P · Local 2P</p>
+          </div>
+          <span class="arrow" aria-hidden="true">→</span>
+        </a>
+
+        <a class="card" href="./ludo/">
+          <span class="icon" aria-hidden="true">🎲</span>
+          <div class="card-body">
+            <h2>Ludo</h2>
+            <p>2–4 Players · Online · Bots</p>
+          </div>
+          <span class="arrow" aria-hidden="true">→</span>
+        </a>
+
+        <a class="card" href="./superfarmer/">
+          <span class="icon" aria-hidden="true">🌾</span>
+          <div class="card-body">
+            <h2>Super Farmer</h2>
+            <p>Online 2P · Local 2P · vs AI</p>
+          </div>
+          <span class="arrow" aria-hidden="true">→</span>
+        </a>
+      </section>
+    </main>
+  </body>
+</html>
