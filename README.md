@@ -33,12 +33,13 @@ Games/
 ├── index.html       # Arcade landing page
 ├── style.css        # Landing page styling
 ├── netlify.toml     # Static deploy config and security headers
+├── LICENSE          # MIT License
 ├── README.md
 ├── hangman/         # Hangman game
 ├── ludo/            # Ludo game
 └── superfarmer/     # Super Farmer game
 ```
 
-## License
+## Author & License
 
-ISC © [Kamil](https://github.com/kkamilll)
+Created by [Kamil](https://github.com/kkamilll). Licensed under the [MIT License](LICENSE).
