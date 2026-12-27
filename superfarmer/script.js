@@ -1,217 +1,40 @@
 'use strict';
 
+// Super Farmer interface: lobby, turns, rendering and online sync. The rules are in logic.js.
+
 // =============================================================================
-//  SPECIES CONSTANTS & DEFINITIONS
+//  SOUND & CONFETTI
 // =============================================================================
 
-const ANIMALS = {
-  krolik:   { emoji: '🐰', name: 'Rabbit',    herdStart: 60, isWinTarget: true  },
-  owca:     { emoji: '🐑', name: 'Sheep',     herdStart: 24, isWinTarget: true  },
-  swinia:   { emoji: '🐷', name: 'Pig',       herdStart: 20, isWinTarget: true  },
-  krowa:    { emoji: '🐮', name: 'Cow',       herdStart: 12, isWinTarget: true  },
-  kon:      { emoji: '🐴', name: 'Horse',     herdStart:  6, isWinTarget: true  },
-  malyPies: { emoji: '🐕', name: 'Small Dog', herdStart:  4, isWinTarget: false },
-  duzyPies: { emoji: '🐩', name: 'Big Dog',   herdStart:  2, isWinTarget: false },
+const sound = new SoundPlayer('farmer_sound_muted');
+
+const SOUNDS = {
+  click: [{ freq: 800, length: 0.04, wave: 'sine', volume: 0.05 }],
+  roll: arpeggio([150, 210, 165, 195, 180], 0.09, { length: 0.06, volume: 0.12 }),
+  gain: arpeggio([523.25, 659.25, 783.99, 1046.5], 0.07, { length: 0.24, wave: 'sine', volume: 0.14 }),
+  trade: arpeggio([987.77, 1318.51], 0.08, { length: 0.18, volume: 0.16 }),
+  wolf: [{ freq: [220, 65], length: 0.6, wave: 'sawtooth', volume: 0.18 }],
+  fox: [{ freq: [400, 700, 300], length: 0.35, volume: 0.16 }],
+  victory: [
+    [523.25, 659.25, 783.99],
+    [587.33, 698.46, 880],
+    [659.25, 783.99, 987.77],
+    [783.99, 987.77, 1318.51, 1567.98],
+  ].flatMap((chord, i) => chord.map(freq => ({ freq, at: i * 0.21, length: 0.65, volume: 0.11 }))),
 };
 
-const WIN_ANIMALS = ['krolik', 'owca', 'swinia', 'krowa', 'kon'];
-
-// Die 1: 12 faces (6 rabbits, 3 sheep, 1 pig, 1 cow, 1 wolf)
-const CUBE1 = ['krolik','krolik','krolik','krolik','krolik','krolik','owca','owca','owca','swinia','krowa','wilk'];
-// Die 2: 12 faces (6 rabbits, 2 sheep, 2 pigs, 1 horse, 1 fox)
-const CUBE2 = ['krolik','krolik','krolik','krolik','krolik','krolik','owca','owca','swinia','swinia','kon','lis'];
-
-const TRADES = [
-  // Upgrades
-  { fc: 6, tc: 1, fa: 'krolik',   ta: 'owca'     },
-  { fc: 2, tc: 1, fa: 'owca',     ta: 'swinia'   },
-  { fc: 3, tc: 1, fa: 'swinia',   ta: 'krowa'    },
-  { fc: 2, tc: 1, fa: 'krowa',    ta: 'kon'      },
-  // Guard Dogs
-  { fc: 1, tc: 1, fa: 'owca',     ta: 'malyPies' },
-  { fc: 1, tc: 1, fa: 'krowa',    ta: 'duzyPies' },
-  // Downgrades & Dog returns
-  { fc: 1, tc: 6, fa: 'owca',     ta: 'krolik'   },
-  { fc: 1, tc: 2, fa: 'swinia',   ta: 'owca'     },
-  { fc: 1, tc: 3, fa: 'krowa',    ta: 'swinia'   },
-  { fc: 1, tc: 2, fa: 'kon',      ta: 'krowa'    },
-  { fc: 1, tc: 1, fa: 'malyPies', ta: 'owca'     },
-  { fc: 1, tc: 1, fa: 'duzyPies', ta: 'krowa'    },
-];
-
-// =============================================================================
-//  PROCEDURAL AUDIO SYNTHESIZER (WEB AUDIO API)
-// =============================================================================
-
-class SoundFXEngine {
-  constructor() {
-    this.ctx = null;
-    this.muted = localStorage.getItem('farmer_sound_muted') === 'true';
-  }
-
-  init() {
-    if (!this.ctx) {
-      const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      if (AudioCtx) this.ctx = new AudioCtx();
-    }
-    if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
-  }
-
-  toggleMute() {
-    this.muted = !this.muted;
-    localStorage.setItem('farmer_sound_muted', this.muted);
-    return this.muted;
-  }
-
-  playRoll() {
-    if (this.muted) return;
-    this.init();
-    if (!this.ctx) return;
-    const now = this.ctx.currentTime;
-    for (let i = 0; i < 5; i++) {
-      const osc = this.ctx.createOscillator();
-      const gain = this.ctx.createGain();
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(140 + Math.random() * 80, now + i * 0.09);
-      gain.gain.setValueAtTime(0.12, now + i * 0.09);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.09 + 0.06);
-      osc.connect(gain);
-      gain.connect(this.ctx.destination);
-      osc.start(now + i * 0.09);
-      osc.stop(now + i * 0.09 + 0.07);
-    }
-  }
-
-  playGain() {
-    if (this.muted) return;
-    this.init();
-    if (!this.ctx) return;
-    const now = this.ctx.currentTime;
-    [523.25, 659.25, 783.99, 1046.50].forEach((freq, idx) => {
-      const osc = this.ctx.createOscillator();
-      const gain = this.ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(freq, now + idx * 0.07);
-      gain.gain.setValueAtTime(0.14, now + idx * 0.07);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.07 + 0.24);
-      osc.connect(gain);
-      gain.connect(this.ctx.destination);
-      osc.start(now + idx * 0.07);
-      osc.stop(now + idx * 0.07 + 0.26);
-    });
-  }
-
-  playTrade() {
-    if (this.muted) return;
-    this.init();
-    if (!this.ctx) return;
-    const now = this.ctx.currentTime;
-    [987.77, 1318.51].forEach((f, idx) => {
-      const osc = this.ctx.createOscillator();
-      const gain = this.ctx.createGain();
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(f, now + idx * 0.08);
-      gain.gain.setValueAtTime(0.16, now + idx * 0.08);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.08 + 0.18);
-      osc.connect(gain);
-      gain.connect(this.ctx.destination);
-      osc.start(now + idx * 0.08);
-      osc.stop(now + idx * 0.08 + 0.2);
-    });
-  }
-
-  playWolf() {
-    if (this.muted) return;
-    this.init();
-    if (!this.ctx) return;
-    const now = this.ctx.currentTime;
-    const osc = this.ctx.createOscillator();
-    const gain = this.ctx.createGain();
-    osc.type = 'sawtooth';
-    osc.frequency.setValueAtTime(220, now);
-    osc.frequency.exponentialRampToValueAtTime(65, now + 0.55);
-    gain.gain.setValueAtTime(0.18, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.6);
-    osc.connect(gain);
-    gain.connect(this.ctx.destination);
-    osc.start(now);
-    osc.stop(now + 0.65);
-  }
-
-  playFox() {
-    if (this.muted) return;
-    this.init();
-    if (!this.ctx) return;
-    const now = this.ctx.currentTime;
-    const osc = this.ctx.createOscillator();
-    const gain = this.ctx.createGain();
-    osc.type = 'triangle';
-    osc.frequency.setValueAtTime(400, now);
-    osc.frequency.linearRampToValueAtTime(700, now + 0.14);
-    osc.frequency.linearRampToValueAtTime(300, now + 0.32);
-    gain.gain.setValueAtTime(0.16, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
-    osc.connect(gain);
-    gain.connect(this.ctx.destination);
-    osc.start(now);
-    osc.stop(now + 0.38);
-  }
-
-  playVictory() {
-    if (this.muted) return;
-    this.init();
-    if (!this.ctx) return;
-    const now = this.ctx.currentTime;
-    [
-      { f: [523.25, 659.25, 783.99], t: 0 },
-      { f: [587.33, 698.46, 880.00], t: 0.2 },
-      { f: [659.25, 783.99, 987.77], t: 0.4 },
-      { f: [783.99, 987.77, 1318.51, 1567.98], t: 0.65 },
-    ].forEach(c => {
-      c.f.forEach(freq => {
-        const osc = this.ctx.createOscillator();
-        const gain = this.ctx.createGain();
-        osc.type = 'triangle';
-        osc.frequency.setValueAtTime(freq, now + c.t);
-        gain.gain.setValueAtTime(0.11, now + c.t);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + c.t + 0.65);
-        osc.connect(gain);
-        gain.connect(this.ctx.destination);
-        osc.start(now + c.t);
-        osc.stop(now + c.t + 0.7);
-      });
-    });
-  }
-
-  playClick() {
-    if (this.muted) return;
-    this.init();
-    if (!this.ctx) return;
-    const now = this.ctx.currentTime;
-    const osc = this.ctx.createOscillator();
-    const gain = this.ctx.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(800, now);
-    gain.gain.setValueAtTime(0.05, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.04);
-    osc.connect(gain);
-    gain.connect(this.ctx.destination);
-    osc.start(now);
-    osc.stop(now + 0.05);
-  }
+function playSound(name) {
+  sound.play(SOUNDS[name]);
 }
 
-const SoundFX = new SoundFXEngine();
+const confetti = new Confetti(
+  document.getElementById('confettiCanvas'),
+  ['#facc15', '#22c55e', '#3b82f6', '#ef4444', '#a855f7', '#f97316']
+);
 
 // =============================================================================
 //  GAME STATE
 // =============================================================================
-
-function makeFarm(isHerd = false) {
-  const f = {};
-  for (const k in ANIMALS) f[k] = isHerd ? ANIMALS[k].herdStart : 0;
-  return f;
-}
 
 let matchCounter = 0;
 
@@ -235,11 +58,9 @@ let selectedOnlineTab = 'create';
 //  ONLINE MULTIPLAYER (MQTT over WebSockets — Works on 4G/Wi-Fi & Static Hosts)
 // =============================================================================
 
-const MQTT_BROKERS = [
-  'wss://broker.emqx.io:8084/mqtt',
-  'wss://broker.hivemq.com:8884/mqtt',
-];
-const ROOM_TOPIC_PREFIX = 'superfarmer-game-v2/room/';
+const ROOM_TOPIC_PREFIX = 'superfarmer-game-v3/room/';
+const ROOM_CODE_LENGTH = 5;
+const OFFLINE_MESSAGE = 'Could not connect to online server. Please try again.';
 
 let net = {
   client: null,
@@ -254,8 +75,6 @@ let net = {
   disconnectedMidGame: false,
   joinTimeout: null,
   helloInterval: null,
-  msgCounter: 0,
-  seenMsgIds: new Set(),
   startingPlayerNext: 0,
 };
 
@@ -263,24 +82,6 @@ function isMyTurn() {
   if (state.mode === 'ai') return state.currentPlayer === 0;
   if (state.mode === 'online') return net.connected && state.currentPlayer === net.myPlayerIdx;
   return true;
-}
-
-function generateRoomCode() {
-  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  let code = '';
-  for (let i = 0; i < 5; i++) {
-    code += chars[Math.floor(Math.random() * chars.length)];
-  }
-  return code;
-}
-
-function makeSenderId() {
-  return 'sf_' + Math.random().toString(36).slice(2, 10) + '_' + Date.now().toString(36);
-}
-
-function nextMsgId() {
-  net.msgCounter += 1;
-  return `${net.senderId}_${net.msgCounter}`;
 }
 
 function setOnlineStatus(msg, type = '') {
@@ -298,18 +99,7 @@ function setOnlineStatus(msg, type = '') {
 }
 
 function sendNet(payload) {
-  if (net.client && net.client.connected && net.topic) {
-    try {
-      const envelope = {
-        ...payload,
-        senderId: net.senderId,
-        msgId: nextMsgId(),
-      };
-      net.client.publish(net.topic, JSON.stringify(envelope), { qos: 1 });
-    } catch (err) {
-      console.error('Failed to send network message:', err);
-    }
-  }
+  publishToRoom(net.client, net.topic, net.senderId, payload);
 }
 
 function cleanupOnlineSession(notifyPeer = true) {
@@ -338,8 +128,6 @@ function cleanupOnlineSession(notifyPeer = true) {
   net.roomCode = '';
   net.isHost = false;
   net.myPlayerIdx = 0;
-  net.msgCounter = 0;
-  net.seenMsgIds.clear();
 
   // Reset lobby UI elements
   const waitBox = document.getElementById('roomWaitingBox');
@@ -355,7 +143,7 @@ function cleanupOnlineSession(notifyPeer = true) {
 
 function selectOnlineTab(tab) {
   selectedOnlineTab = tab;
-  SoundFX.playClick();
+  playSound('click');
   if (net.client) cleanupOnlineSession(false);
 
   document.getElementById('tabCreate').classList.toggle('active', tab === 'create');
@@ -366,116 +154,48 @@ function selectOnlineTab(tab) {
 }
 
 function cancelOnlineLobby() {
-  SoundFX.playClick();
+  playSound('click');
   cleanupOnlineSession(false);
 }
 
-function connectMqttBroker(brokerIdx, roomTopic, onReady, onFail) {
-  const brokerUrl = MQTT_BROKERS[brokerIdx];
-  const senderId = net.senderId;
-  let settled = false;
-
-  const client = mqtt.connect(brokerUrl, {
-    clientId: senderId,
-    clean: true,
-    connectTimeout: 6000,
-    reconnectPeriod: 3000,
-    keepalive: 25,
-    will: {
-      topic: roomTopic,
-      payload: JSON.stringify({ type: 'LEAVE', senderId, msgId: 'will_' + senderId }),
-      qos: 1,
-      retain: false,
-    },
-  });
-
-  net.client = client;
-
-  const connectGuard = setTimeout(() => {
-    if (!settled) {
-      settled = true;
-      try { client.end(true); } catch (_) {}
-      if (net.client === client) net.client = null;
-      onFail('timeout');
-    }
-  }, 6500);
-
-  client.on('connect', () => {
-    if (net.client !== client) return;
-    client.subscribe(roomTopic, { qos: 1 }, (err) => {
-      if (settled) return;
-      clearTimeout(connectGuard);
-      settled = true;
-      if (err) {
-        try { client.end(true); } catch (_) {}
-        if (net.client === client) net.client = null;
-        onFail('subscribe-error');
-        return;
-      }
-      onReady(client);
-    });
-  });
-
-  client.on('message', (topic, message) => {
-    if (net.client !== client || topic !== roomTopic) return;
-    let msg;
-    try {
-      msg = JSON.parse(message.toString());
-    } catch (_) {
-      return;
-    }
-    if (!msg || typeof msg !== 'object') return;
-    if (msg.senderId === net.senderId) return;
-    if (msg.msgId) {
-      if (net.seenMsgIds.has(msg.msgId)) return;
-      net.seenMsgIds.add(msg.msgId);
-      if (net.seenMsgIds.size > 300) {
-        const first = net.seenMsgIds.values().next().value;
-        net.seenMsgIds.delete(first);
-      }
-    }
-    handleNetMessage(msg);
-  });
-
-  client.on('error', () => {
-    if (!settled) {
-      clearTimeout(connectGuard);
-      settled = true;
-      try { client.end(true); } catch (_) {}
-      if (net.client === client) net.client = null;
-      onFail('network-error');
-    }
+function openConnection(brokerIdx, onReady, onFail) {
+  net.client = connectToRoom({
+    brokerIdx,
+    topic: net.topic,
+    senderId: net.senderId,
+    isCurrent: (client) => net.client === client,
+    onReady,
+    onFail,
+    onMessage: handleNetMessage,
+    onConnectionLost: () => handlePeerDisconnect('⚠️ Connection lost.'),
   });
 }
 
 function createOnlineRoom(brokerIdx = 0) {
-  SoundFX.init();
-  SoundFX.playClick();
+  if (brokerIdx === 0) playSound('click');
 
-  if (typeof mqtt === 'undefined') {
-    setOnlineStatus('Online library failed to load. Check your internet connection.', 'error');
+  cleanupOnlineSession(false);
+  if (!isOnlineAvailable()) {
+    setOnlineStatus(OFFLINE_MESSAGE, 'error');
     return;
   }
 
-  cleanupOnlineSession(false);
-  const baseCode = generateRoomCode();
-  const displayCode = brokerIdx === 0 ? baseCode : `2${baseCode}`;
+  const displayCode = createRoomCode(ROOM_CODE_LENGTH, brokerIdx);
   const roomTopic = ROOM_TOPIC_PREFIX + displayCode;
 
   net.isHost = true;
   net.myPlayerIdx = 0;
   net.roomCode = displayCode;
   net.topic = roomTopic;
-  net.senderId = makeSenderId();
+  net.senderId = createSenderId('sf');
 
   const createBtn = document.getElementById('btnCreateRoom');
   createBtn.disabled = true;
   createBtn.textContent = '⏳ Creating room...';
   setOnlineStatus('Connecting to game server...');
 
-  connectMqttBroker(
+  openConnection(
     brokerIdx,
-    roomTopic,
     () => {
       setOnlineStatus('');
       document.getElementById('onlineTabs').style.display = 'none';
@@ -488,38 +208,37 @@ function createOnlineRoom(brokerIdx = 0) {
         createOnlineRoom(brokerIdx + 1);
       } else {
         cleanupOnlineSession(false);
-        setOnlineStatus('Could not connect to online server. Please try again.', 'error');
+        setOnlineStatus(OFFLINE_MESSAGE, 'error');
       }
     }
   );
 }
 
 function joinOnlineRoom() {
-  SoundFX.init();
-  SoundFX.playClick();
+  playSound('click');
 
-  if (typeof mqtt === 'undefined') {
-    setOnlineStatus('Online library failed to load. Check your internet connection.', 'error');
+  if (!isOnlineAvailable()) {
+    setOnlineStatus(OFFLINE_MESSAGE, 'error');
     return;
   }
 
   const input = document.getElementById('joinRoomCodeInput');
-  const rawCode = (input.value || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
-  if (rawCode.length < 4) {
+  const rawCode = normalizeRoomCode(input.value);
+  const brokerIdx = getRoomBroker(rawCode, ROOM_CODE_LENGTH);
+  if (brokerIdx === -1) {
     setOnlineStatus('Please enter a valid room code.', 'error');
     input.focus();
     return;
   }
 
   cleanupOnlineSession(false);
-  const brokerIdx = rawCode.length === 6 && rawCode.startsWith('2') ? 1 : 0;
   const roomTopic = ROOM_TOPIC_PREFIX + rawCode;
 
   net.isHost = false;
   net.myPlayerIdx = 1;
   net.roomCode = rawCode;
   net.topic = roomTopic;
-  net.senderId = makeSenderId();
+  net.senderId = createSenderId('sf');
 
   const joinBtn = document.getElementById('btnJoinRoom');
   joinBtn.disabled = true;
@@ -533,9 +252,8 @@ function joinOnlineRoom() {
     }
   }, 12000);
 
-  connectMqttBroker(
+  openConnection(
     brokerIdx,
-    roomTopic,
     () => {
       const myName = document.getElementById('player1Name').value.trim() || 'Player 2';
       setOnlineStatus(`Connected to server — waiting for host of ${rawCode}...`);
@@ -551,7 +269,7 @@ function joinOnlineRoom() {
     },
     () => {
       cleanupOnlineSession(false);
-      setOnlineStatus('Could not connect to online server. Please try again.', 'error');
+      setOnlineStatus(OFFLINE_MESSAGE, 'error');
     }
   );
 }
@@ -562,6 +280,11 @@ function handlePeerDisconnect(reasonText) {
 
   net.connected = false;
   net.disconnectedMidGame = true;
+  if (net.client) {
+    const oldClient = net.client;
+    net.client = null;
+    oldClient.end(true);
+  }
 
   const pill = document.getElementById('onlineRoomPill');
   if (pill) {
@@ -577,6 +300,16 @@ function handlePeerDisconnect(reasonText) {
   log(reasonText, 'bad');
   updateTurnUI();
   setupExchangeUI();
+}
+
+function cleanName(raw, fallback) {
+  return (typeof raw === 'string' ? raw.trim().slice(0, 16) : '') || fallback;
+}
+
+/** True when the message comes from the opponent during the opponent's turn. */
+function isOpponentMove(msg) {
+  return state.mode === 'online' && net.inMatch && !state.gameOver
+    && msg.senderId === net.peerSenderId && state.currentPlayer !== net.myPlayerIdx;
 }
 
 function handleNetMessage(msg) {
@@ -604,7 +337,7 @@ function handleNetMessage(msg) {
       net.startingPlayerNext = 0;
 
       const hostName = document.getElementById('player1Name').value.trim() || 'Player 1';
-      const guestName = (msg.name || '').trim().slice(0, 16) || 'Player 2';
+      const guestName = cleanName(msg.name, 'Player 2');
       startOnlineMatch(hostName, guestName, 0);
       sendNet({
         type: 'START_GAME',
@@ -625,7 +358,8 @@ function handleNetMessage(msg) {
 
     case 'START_GAME': {
       if (net.isHost) return;
-      if (msg.target && msg.target !== net.senderId) return;
+      if (msg.target !== net.senderId) return;
+      if (net.inMatch && msg.senderId !== net.peerSenderId) return;
       if (net.inMatch && !state.gameOver && !msg.isRematch) return;
       if (net.joinTimeout) {
         clearTimeout(net.joinTimeout);
@@ -639,32 +373,31 @@ function handleNetMessage(msg) {
       net.connected = true;
       net.inMatch = true;
       net.disconnectedMidGame = false;
-      const p1 = (typeof msg.names?.[0] === 'string' ? msg.names[0].trim().slice(0, 16) : '') || 'Player 1';
-      const p2 = (typeof msg.names?.[1] === 'string' ? msg.names[1].trim().slice(0, 16) : '') || 'Player 2';
-      startOnlineMatch(p1, p2, msg.startingPlayer || 0);
+      const p1 = cleanName(msg.names?.[0], 'Player 1');
+      const p2 = cleanName(msg.names?.[1], 'Player 2');
+      startOnlineMatch(p1, p2, msg.startingPlayer === 1 ? 1 : 0);
       break;
     }
 
     case 'ROLL': {
-      if (state.mode !== 'online' || state.gameOver) return;
-      if (net.peerSenderId && msg.senderId !== net.peerSenderId) return;
-      executeThrow(msg.playerIdx, msg.r1, msg.r2);
+      if (!isOpponentMove(msg) || state.rolling || state.phase !== 'BEFORE_ROLL') return;
+      if (!isValidRoll(msg.r1, msg.r2)) return;
+      executeThrow(state.currentPlayer, msg.r1, msg.r2);
       break;
     }
 
     case 'TRADE': {
-      if (state.mode !== 'online' || state.gameOver) return;
-      if (net.peerSenderId && msg.senderId !== net.peerSenderId) return;
+      const trade = findTrade(msg.fa, msg.ta);
+      if (!isOpponentMove(msg) || !trade) return;
       flushPendingRoll();
-      executeExchange(msg.fc, msg.tc, msg.fa, msg.ta, true);
+      executeExchange(trade, true);
       break;
     }
 
     case 'END_TURN': {
-      if (state.mode !== 'online' || state.gameOver) return;
-      if (net.peerSenderId && msg.senderId !== net.peerSenderId) return;
+      if (!isOpponentMove(msg)) return;
       flushPendingRoll();
-      advanceTurn(true, msg.stateSync || null);
+      if (!state.gameOver) advanceTurn(true, parseStateSync(msg.stateSync));
       break;
     }
 
@@ -770,13 +503,13 @@ function fallbackCopy(text, successMsg) {
 }
 
 function copyRoomCode() {
-  SoundFX.playClick();
+  playSound('click');
   if (!net.roomCode) return;
   copyTextToClipboard(net.roomCode, `Room code "${net.roomCode}" copied!`);
 }
 
 function copyInviteLink() {
-  SoundFX.playClick();
+  playSound('click');
   if (!net.roomCode) return;
   const baseUrl = window.location.origin && window.location.origin !== 'null'
     ? `${window.location.origin}${window.location.pathname}`
@@ -794,7 +527,7 @@ function selectMode(mode) {
     cleanupOnlineSession(false);
   }
   selectedMode = mode;
-  SoundFX.playClick();
+  playSound('click');
   document.getElementById('mode2p').classList.toggle('selected', mode === '2p');
   document.getElementById('modeOnline').classList.toggle('selected', mode === 'online');
   document.getElementById('modeAI').classList.toggle('selected', mode === 'ai');
@@ -811,8 +544,7 @@ function selectMode(mode) {
 }
 
 function startGame() {
-  SoundFX.init();
-  SoundFX.playClick();
+  playSound('click');
 
   const name1 = document.getElementById('player1Name').value.trim() || 'Player 1';
   const name2 = selectedMode === 'ai' ? 'Computer' : (document.getElementById('player2Name').value.trim() || 'Player 2');
@@ -851,14 +583,14 @@ function startGame() {
 }
 
 function toggleSound() {
-  const isMuted = SoundFX.toggleMute();
+  const isMuted = sound.toggle();
   const icon = document.getElementById('soundIcon');
   if (icon) icon.textContent = isMuted ? '🔇' : '🔊';
-  if (!isMuted) SoundFX.playClick();
+  if (!isMuted) playSound('click');
 }
 
 function toggleBank() {
-  SoundFX.playClick();
+  playSound('click');
   const strip = document.getElementById('bankStrip');
   const btn = document.getElementById('bankToggleBtn');
   const open = strip.style.display === 'none';
@@ -875,7 +607,7 @@ function toggleHistory() {
 }
 
 function toggleShowAllTrades() {
-  SoundFX.playClick();
+  playSound('click');
   state.showAllTrades = !state.showAllTrades;
   document.getElementById('toggleAllTradesBtn').textContent =
     state.showAllTrades ? 'Available only ▴' : 'Show all rates ▾';
@@ -939,7 +671,7 @@ function updateCounts() {
       const fEl = document.getElementById(`p${pNum}-${k}`);
       if (fEl) fEl.textContent = count;
 
-      if (ANIMALS[k].isWinTarget) {
+      if (WIN_ANIMALS.includes(k)) {
         const fSlot = document.getElementById(`slot-p${pNum}-${k}`);
         if (fSlot) fSlot.classList.toggle('owned', count > 0);
       }
@@ -958,12 +690,12 @@ function updatePlayerBadges(playerIdx) {
   document.getElementById(`p${pNum}-progress-label`).textContent = `${winCount} / 5`;
   document.getElementById(`p${pNum}-progress`).style.width = `${(winCount / 5) * 100}%`;
 
-  const foxPill = document.getElementById(`slot-p${pNum}-malyPies`);
-  const wolfPill = document.getElementById(`slot-p${pNum}-duzyPies`);
-  if (foxPill) foxPill.classList.toggle('active-def', farm.malyPies > 0);
-  if (wolfPill) wolfPill.classList.toggle('active-def', farm.duzyPies > 0);
-  document.getElementById(`p${pNum}-malyPies`).textContent = farm.malyPies;
-  document.getElementById(`p${pNum}-duzyPies`).textContent = farm.duzyPies;
+  const foxPill = document.getElementById(`slot-p${pNum}-smallDog`);
+  const wolfPill = document.getElementById(`slot-p${pNum}-bigDog`);
+  if (foxPill) foxPill.classList.toggle('active-def', farm.smallDog > 0);
+  if (wolfPill) wolfPill.classList.toggle('active-def', farm.bigDog > 0);
+  document.getElementById(`p${pNum}-smallDog`).textContent = farm.smallDog;
+  document.getElementById(`p${pNum}-bigDog`).textContent = farm.bigDog;
 }
 
 function updateTurnUI() {
@@ -1075,8 +807,8 @@ function rollDie(cube) {
 }
 
 function getAnimalEmoji(result) {
-  if (result === 'wilk') return '🐺';
-  if (result === 'lis')  return '🦊';
+  if (result === 'wolf') return '🐺';
+  if (result === 'fox')  return '🦊';
   return ANIMALS[result].emoji;
 }
 
@@ -1088,11 +820,11 @@ function handlePrimaryAction() {
     const r1 = rollDie(CUBE1);
     const r2 = rollDie(CUBE2);
     if (state.mode === 'online') {
-      sendNet({ type: 'ROLL', playerIdx: state.currentPlayer, r1, r2 });
+      sendNet({ type: 'ROLL', r1, r2 });
     }
     executeThrow(state.currentPlayer, r1, r2);
   } else {
-    SoundFX.playClick();
+    playSound('click');
     advanceTurn(false);
   }
 }
@@ -1124,7 +856,7 @@ function executeThrow(playerIdx, forcedR1 = null, forcedR2 = null) {
   clearPendingRoll();
   const myMatchId = state.matchId;
   state.rolling = true;
-  SoundFX.playRoll();
+  playSound('roll');
   updateTurnUI();
 
   const die1El = document.getElementById('die1');
@@ -1167,8 +899,8 @@ function processRoll(playerIdx, r1, r2) {
   const resultEl = document.getElementById('diceResult');
   const subEl = document.getElementById('diceSubText');
 
-  const isWolf = (r1 === 'wilk');
-  const isFox = (r2 === 'lis');
+  const isWolf = (r1 === 'wolf');
+  const isFox = (r2 === 'fox');
 
   if (isWolf || isFox) {
     let msgs = [];
@@ -1179,29 +911,15 @@ function processRoll(playerIdx, r1, r2) {
     return;
   }
 
-  const rolledCounts = {};
-  [r1, r2].forEach(r => rolledCounts[r] = (rolledCounts[r] || 0) + 1);
-
-  let gainedList = [];
-  let bankEmpty = false;
-  for (const animal in rolledCounts) {
-    const sum = (farm[animal] || 0) + rolledCounts[animal];
-    const toAdd = Math.floor(sum / 2);
-    if (toAdd > 0) {
-      const actualAdd = Math.min(toAdd, state.herd[animal]);
-      if (actualAdd > 0) {
-        farm[animal] += actualAdd;
-        state.herd[animal] -= actualAdd;
-        gainedList.push(`+${actualAdd} ${ANIMALS[animal].emoji}`);
-        showFloatingDelta(`slot-p${pNum}-${animal}`, `+${actualAdd} ${ANIMALS[animal].emoji}`, true);
-      } else {
-        bankEmpty = true;
-      }
-    }
-  }
+  const { gains, bankEmpty } = breed(farm, state.herd, r1, r2);
+  const gainedList = Object.entries(gains).map(([animal, count]) => {
+    const text = `+${count} ${ANIMALS[animal].emoji}`;
+    showFloatingDelta(`slot-p${pNum}-${animal}`, text, true);
+    return text;
+  });
 
   if (gainedList.length > 0) {
-    SoundFX.playGain();
+    playSound('gain');
     resultEl.textContent = `Gained ${gainedList.join('  ')}`;
     subEl.textContent = isMyTurn() ? 'Trade below or click End Turn' : `${state.names[playerIdx]} is deciding...`;
     log(`${playerTag(playerIdx)} rolled ${getAnimalEmoji(r1)}${getAnimalEmoji(r2)} ➔ <strong>${gainedList.join(', ')}</strong>`, 'good');
@@ -1217,56 +935,44 @@ function processRoll(playerIdx, r1, r2) {
 }
 
 function handleWolf(playerIdx) {
-  const farm = state.farms[playerIdx];
   const pNum = playerIdx + 1;
-  SoundFX.playWolf();
+  playSound('wolf');
 
-  if (farm.duzyPies > 0) {
-    state.herd.duzyPies++;
-    farm.duzyPies--;
-    showFloatingDelta(`slot-p${pNum}-duzyPies`, '-1 🐩', false);
+  const { blocked, lost } = wolfAttack(state.farms[playerIdx], state.herd);
+  if (blocked) {
+    showFloatingDelta(`slot-p${pNum}-bigDog`, '-1 🐩', false);
     log(`${playerTag(playerIdx)} 🐺 Wolf blocked by Big Dog 🐩!`, 'good');
     return '🛡️ Big Dog stopped the Wolf!';
-  } else {
-    let lost = [];
-    for (const k in farm) {
-      if (k !== 'kon' && k !== 'duzyPies' && farm[k] > 0) {
-        state.herd[k] += farm[k];
-        lost.push(`${farm[k]}${ANIMALS[k].emoji}`);
-        showFloatingDelta(`slot-p${pNum}-${k}`, `-${farm[k]} ${ANIMALS[k].emoji}`, false);
-        farm[k] = 0;
-      }
-    }
-    log(`${playerTag(playerIdx)} 🐺 Wolf attack! ${lost.length ? 'Lost ' + lost.join(', ') : 'Farm was empty'}`, 'bad');
-    return lost.length ? '🐺 Wolf ate your herd!' : '🐺 Wolf found nothing';
   }
+
+  const lostList = Object.entries(lost).map(([animal, count]) => {
+    showFloatingDelta(`slot-p${pNum}-${animal}`, `-${count} ${ANIMALS[animal].emoji}`, false);
+    return `${count}${ANIMALS[animal].emoji}`;
+  });
+  log(`${playerTag(playerIdx)} 🐺 Wolf attack! ${lostList.length ? 'Lost ' + lostList.join(', ') : 'Nothing to eat'}`, 'bad');
+  return lostList.length ? '🐺 Wolf ate your herd!' : '🐺 Wolf found nothing';
 }
 
 function handleFox(playerIdx) {
-  const farm = state.farms[playerIdx];
   const pNum = playerIdx + 1;
-  SoundFX.playFox();
+  playSound('fox');
 
-  if (farm.malyPies > 0) {
-    state.herd.malyPies++;
-    farm.malyPies--;
-    showFloatingDelta(`slot-p${pNum}-malyPies`, '-1 🐕', false);
+  const { blocked, lost } = foxAttack(state.farms[playerIdx], state.herd);
+  if (blocked) {
+    showFloatingDelta(`slot-p${pNum}-smallDog`, '-1 🐕', false);
     log(`${playerTag(playerIdx)} 🦊 Fox blocked by Small Dog 🐕!`, 'good');
     return '🛡️ Small Dog stopped the Fox!';
-  } else {
-    const lost = farm.krolik;
-    state.herd.krolik += lost;
-    farm.krolik = 0;
-    if (lost > 0) showFloatingDelta(`slot-p${pNum}-krolik`, `-${lost} 🐰`, false);
-    log(`${playerTag(playerIdx)} 🦊 Fox attack! ${lost ? `Lost ${lost}🐰` : 'No rabbits'}`, 'bad');
-    return lost ? `🦊 Fox ate ${lost} 🐰!` : '🦊 Fox found no rabbits';
   }
+
+  if (lost > 0) showFloatingDelta(`slot-p${pNum}-rabbit`, `-${lost} 🐰`, false);
+  log(`${playerTag(playerIdx)} 🦊 Fox attack! ${lost ? `Lost ${lost}🐰` : 'No rabbits'}`, 'bad');
+  return lost ? `🦊 Fox ate ${lost} 🐰!` : '🦊 Fox found no rabbits';
 }
 
 function advanceTurn(fromRemote = false, stateSync = null) {
-  if (stateSync && stateSync.herd && stateSync.farms) {
-    state.herd = { ...stateSync.herd };
-    state.farms = [{ ...stateSync.farms[0] }, { ...stateSync.farms[1] }];
+  if (stateSync) {
+    state.herd = stateSync.herd;
+    state.farms = stateSync.farms;
   }
 
   state.currentPlayer = state.currentPlayer === 0 ? 1 : 0;
@@ -1313,12 +1019,7 @@ function setupExchangeUI() {
   const playerFarm = state.farms[state.currentPlayer];
   const canAct = isMyTurn() && !state.rolling && !state.gameOver;
 
-  const enriched = TRADES.map(t => {
-    const playerHas = playerFarm ? playerFarm[t.fa] : 0;
-    const bankHas = state.herd ? state.herd[t.ta] : 0;
-    const isAffordable = playerHas >= t.fc && bankHas >= t.tc;
-    return { ...t, isAffordable };
-  });
+  const enriched = TRADES.map(t => ({ ...t, isAffordable: canTrade(playerFarm, state.herd, t) }));
 
   const list = state.showAllTrades
     ? [...enriched].sort((a, b) => Number(b.isAffordable) - Number(a.isAffordable))
@@ -1335,7 +1036,7 @@ function setupExchangeUI() {
     btn.className = `trade-chip ${t.isAffordable ? '' : 'disabled-chip'}`;
     btn.disabled = !canClick;
     btn.title = `Give ${t.fc} ${ANIMALS[t.fa].name} → Get ${t.tc} ${ANIMALS[t.ta].name}`;
-    btn.onclick = () => executeExchange(t.fc, t.tc, t.fa, t.ta, false);
+    btn.onclick = () => executeExchange(t);
     btn.innerHTML = `
       <span class="chip-side"><span class="chip-num">${t.fc}</span><span class="chip-emoji">${ANIMALS[t.fa].emoji}</span></span>
       <span class="chip-arrow">➔</span>
@@ -1345,29 +1046,23 @@ function setupExchangeUI() {
   });
 }
 
-function executeExchange(fc, tc, fa, ta, fromRemote = false) {
+function executeExchange(trade, fromRemote = false) {
   if (state.gameOver || state.rolling) return;
   if (!fromRemote && !isMyTurn()) return;
   const p = state.currentPlayer;
-  const farm = state.farms[p];
   const pNum = p + 1;
+  if (!tradeAnimals(state.farms[p], state.herd, trade)) return;
 
-  if (farm[fa] < fc || state.herd[ta] < tc) return;
-
-  farm[fa] -= fc;
-  state.herd[fa] += fc;
-  farm[ta] += tc;
-  state.herd[ta] -= tc;
-
+  const { fc, tc, fa, ta } = trade;
   if (!fromRemote && state.mode === 'online') {
-    sendNet({ type: 'TRADE', fc, tc, fa, ta });
+    sendNet({ type: 'TRADE', fa, ta });
   }
 
-  SoundFX.playTrade();
+  playSound('trade');
   showFloatingDelta(`slot-p${pNum}-${fa}`, `-${fc} ${ANIMALS[fa].emoji}`, false);
   showFloatingDelta(`slot-p${pNum}-${ta}`, `+${tc} ${ANIMALS[ta].emoji}`, true);
 
-  log(`${playerTag(p)} traded ${fc}${ANIMALS[fa].emoji} ➔ ${tc}${ANIMALS[ta].emoji}`, 'trade');
+  logTrade(p, trade);
 
   updateCounts();
   checkWin(p);
@@ -1400,67 +1095,17 @@ function runAITurn() {
   }, 600);
 }
 
+function logTrade(playerIdx, { fc, tc, fa, ta }) {
+  log(`${playerTag(playerIdx)} traded ${fc}${ANIMALS[fa].emoji} ➔ ${tc}${ANIMALS[ta].emoji}`, 'trade');
+}
+
 function smartAIExchange(playerIdx) {
-  const farm = state.farms[playerIdx];
-  const order = ['krolik', 'owca', 'swinia', 'krowa', 'kon'];
-  const rates = [6, 2, 3, 2];
-
-  let didTrade = false;
-  let loops = 0;
-
-  while (loops < 10) {
-    loops++;
-    let changed = false;
-
-    if (farm.owca >= 2 && farm.malyPies === 0 && state.herd.malyPies > 0) {
-      farm.owca -= 1; state.herd.owca += 1;
-      farm.malyPies += 1; state.herd.malyPies -= 1;
-      log(`${playerTag(playerIdx)} traded 1🐑 ➔ 1🐕`, 'trade');
-      changed = true; didTrade = true;
-    }
-
-    if (farm.krowa >= 2 && farm.duzyPies === 0 && state.herd.duzyPies > 0) {
-      farm.krowa -= 1; state.herd.krowa += 1;
-      farm.duzyPies += 1; state.herd.duzyPies -= 1;
-      log(`${playerTag(playerIdx)} traded 1🐮 ➔ 1🐩`, 'trade');
-      changed = true; didTrade = true;
-    }
-
-    for (let i = 0; i < order.length - 1; i++) {
-      const from = order[i];
-      const to = order[i + 1];
-      const rate = rates[i];
-
-      // Keep at least 1 of each species so AI doesn't sabotage its own win condition
-      while (farm[from] >= rate + 1 && state.herd[to] >= 1) {
-        farm[from] -= rate; state.herd[from] += rate;
-        farm[to] += 1; state.herd[to] -= 1;
-        log(`${playerTag(playerIdx)} traded ${rate}${ANIMALS[from].emoji} ➔ 1${ANIMALS[to].emoji}`, 'trade');
-        changed = true; didTrade = true;
-      }
-    }
-
-    // Downgrade spare higher-tier animals to fill missing lower-tier species
-    for (let i = order.length - 1; i > 0; i--) {
-      const from = order[i];
-      const to = order[i - 1];
-      const rate = rates[i - 1];
-      if (farm[from] >= 2 && farm[to] === 0 && state.herd[to] >= rate) {
-        farm[from] -= 1; state.herd[from] += 1;
-        farm[to] += rate; state.herd[to] -= rate;
-        log(`${playerTag(playerIdx)} traded 1${ANIMALS[from].emoji} ➔ ${rate}${ANIMALS[to].emoji}`, 'trade');
-        changed = true; didTrade = true;
-      }
-    }
-
-    if (!changed) break;
-  }
-
-  if (didTrade) {
-    SoundFX.playTrade();
-    updateCounts();
-    checkWin(playerIdx);
-  }
+  const trades = runAITrades(state.farms[playerIdx], state.herd);
+  if (trades.length === 0) return;
+  trades.forEach(trade => logTrade(playerIdx, trade));
+  playSound('trade');
+  updateCounts();
+  checkWin(playerIdx);
 }
 
 // =============================================================================
@@ -1468,8 +1113,7 @@ function smartAIExchange(playerIdx) {
 // =============================================================================
 
 function checkWin(playerIdx) {
-  const farm = state.farms[playerIdx];
-  if (WIN_ANIMALS.every(a => farm[a] >= 1)) {
+  if (hasWon(state.farms[playerIdx])) {
     state.gameOver = true;
     showWinner(state.names[playerIdx]);
     return true;
@@ -1478,7 +1122,7 @@ function checkWin(playerIdx) {
 }
 
 function showWinner(name) {
-  SoundFX.playVictory();
+  playSound('victory');
   document.getElementById('winnerName').textContent = `${name} wins!`;
 
   const primaryBtn = document.getElementById('winnerPrimaryBtn');
@@ -1497,13 +1141,13 @@ function showWinner(name) {
 
   document.getElementById('winnerScreen').style.display = 'flex';
   updateTurnUI();
-  launchConfetti();
+  confetti.start();
   log(`🏆 <strong>${escapeHtml(name)}</strong> won the game!`, 'good');
 }
 
 function handleWinnerPlayAgain() {
-  SoundFX.playClick();
-  stopConfetti();
+  playSound('click');
+  confetti.stop();
   if (state.mode === 'online' && net.connected) {
     if (net.isHost) {
       net.startingPlayerNext = net.startingPlayerNext === 0 ? 1 : 0;
@@ -1528,7 +1172,7 @@ function handleWinnerPlayAgain() {
 
 function restartToStartScreen() {
   clearPendingRoll();
-  stopConfetti();
+  confetti.stop();
   state.matchId = ++matchCounter;
   state.gameOver = true;
   state.rolling = false;
@@ -1543,65 +1187,8 @@ function restartToStartScreen() {
   document.getElementById('startScreen').style.display = 'flex';
 }
 
-let confettiRafId = null;
-
-function stopConfetti() {
-  if (confettiRafId) {
-    cancelAnimationFrame(confettiRafId);
-    confettiRafId = null;
-  }
-  const canvas = document.getElementById('confettiCanvas');
-  if (canvas) {
-    const ctx = canvas.getContext('2d');
-    if (ctx) ctx.clearRect(0, 0, canvas.width, canvas.height);
-  }
-}
-
-function launchConfetti() {
-  stopConfetti();
-  const canvas = document.getElementById('confettiCanvas');
-  if (!canvas) return;
-  const ctx = canvas.getContext('2d');
-  canvas.width = window.innerWidth;
-  canvas.height = window.innerHeight;
-
-  const colors = ['#f5c518', '#10e88a', '#38b6ff', '#a855f7', '#ff4757', '#ffffff'];
-  const pieces = Array.from({ length: 140 }, () => ({
-    x: Math.random() * canvas.width,
-    y: Math.random() * -canvas.height,
-    w: 8 + Math.random() * 7,
-    h: 6 + Math.random() * 5,
-    color: colors[Math.floor(Math.random() * colors.length)],
-    rot: Math.random() * Math.PI * 2,
-    vx: (Math.random() - 0.5) * 4,
-    vy: 2 + Math.random() * 5,
-    vr: (Math.random() - 0.5) * 0.2,
-  }));
-
-  let frame = 0;
-  function draw() {
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    pieces.forEach(p => {
-      ctx.save();
-      ctx.translate(p.x, p.y);
-      ctx.rotate(p.rot);
-      ctx.fillStyle = p.color;
-      ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
-      ctx.restore();
-      p.x += p.vx; p.y += p.vy; p.rot += p.vr;
-      if (p.y > canvas.height) { p.y = -20; p.x = Math.random() * canvas.width; }
-    });
-    if (++frame < 360) confettiRafId = requestAnimationFrame(draw);
-    else {
-      confettiRafId = null;
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-    }
-  }
-  draw();
-}
-
 function toggleRules() {
-  SoundFX.playClick();
+  playSound('click');
   const m = document.getElementById('rulesModal');
   m.style.display = m.style.display === 'flex' ? 'none' : 'flex';
 }
@@ -1614,7 +1201,7 @@ let pendingConfirmAction = 'exit';
 
 function openConfirmModal(action, icon, title, text, confirmLabel, isRestartStyle = false) {
   pendingConfirmAction = action;
-  SoundFX.playClick();
+  playSound('click');
   document.getElementById('confirmModalIcon').textContent = icon;
   document.getElementById('confirmModalTitle').textContent = title;
   document.getElementById('confirmModalText').textContent = text;
@@ -1643,7 +1230,7 @@ function promptExitGame() {
 }
 
 function closeResetModal() {
-  SoundFX.playClick();
+  playSound('click');
   document.getElementById('confirmResetModal').style.display = 'none';
 }
 
@@ -1662,7 +1249,7 @@ function confirmModalAction() {
 
 function restartCurrentMatch() {
   clearPendingRoll();
-  stopConfetti();
+  confetti.stop();
   if (state.mode === 'online') {
     if (!net.connected) {
       restartToStartScreen();
@@ -1712,7 +1299,7 @@ function restartCurrentMatch() {
 }
 
 function toggleFullscreen() {
-  SoundFX.playClick();
+  playSound('click');
   if (!document.fullscreenElement) {
     document.documentElement.requestFullscreen?.().catch(() => {});
   } else {
@@ -1727,11 +1314,11 @@ document.addEventListener('fullscreenchange', () => {
 
 window.onload = function () {
   const icon = document.getElementById('soundIcon');
-  if (icon && SoundFX.muted) icon.textContent = '🔇';
+  if (icon && sound.muted) icon.textContent = '🔇';
 
   // Auto-open Join Room if opened via an invite link (?room=XXXXX)
   const params = new URLSearchParams(window.location.search);
-  const roomFromUrl = (params.get('room') || '').trim().toUpperCase();
+  const roomFromUrl = normalizeRoomCode(params.get('room'));
   if (roomFromUrl) {
     selectMode('online');
     selectOnlineTab('join');

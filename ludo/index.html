@@ -3,6 +3,10 @@
 
 <head>
   <meta charset="UTF-8">
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src wss://broker.emqx.io:8084 wss://broker.hivemq.com:8884; img-src 'self' data:; worker-src blob:; object-src 'none'; base-uri 'self'"
+    />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="referrer" content="no-referrer">
   <meta name="description" content="Classic 2-4 player Ludo board game. Play locally, against AI bots, or online with friends in real time.">
@@ -15,7 +19,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
 
   <!-- CSS Stylesheet -->
-  <link rel="stylesheet" href="styles.css?v=16">
+  <link rel="stylesheet" href="styles.css">
 </head>
 
 <body>
@@ -25,12 +29,7 @@
   <div class="app-container">
     <!-- Setup Dashboard -->
     <main id="setup-screen" class="setup-panel">
-      <div style="width: 100%; display: flex; justify-content: flex-start; margin-bottom: 6px;">
-        <a
-          href="../"
-          style="display: inline-flex; align-items: center; gap: 6px; font-size: 0.8rem; font-weight: 600; color: #94a3b8; text-decoration: none; padding: 6px 12px; border-radius: 999px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1);"
-        >← All Games</a>
-      </div>
+      <a class="back-link" href="../index.html">← All Games</a>
       <div class="brand">
         <div class="brand-emblem" aria-hidden="true">
           <span class="emblem-dot dot-red"></span>
@@ -133,7 +132,7 @@
             <div class="online-divider"><span>or join with code</span></div>
 
             <div class="join-row">
-              <input type="text" id="join-room-code" class="player-name-input code-input" maxlength="6" placeholder="ROOM CODE" autocomplete="off">
+              <input type="text" id="join-room-code" class="player-name-input code-input" maxlength="7" placeholder="ROOM CODE" autocomplete="off">
               <button type="button" id="join-room-btn" class="btn btn-secondary">Join</button>
             </div>
           </div>
@@ -306,7 +305,10 @@
     crossorigin="anonymous"></script>
 
   <!-- Game Controller -->
-  <script src="src/app.js?v=16"></script>
+  <script src="../shared/room.js"></script>
+  <script src="../shared/effects.js"></script>
+  <script src="src/game.js"></script>
+  <script src="src/app.js"></script>
 </body>
 
 </html>

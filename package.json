@@ -1,0 +1,13 @@
+{
+  "name": "games",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Hangman, Ludo and Super Farmer in vanilla JavaScript with online multiplayer.",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test"
+  }
+}

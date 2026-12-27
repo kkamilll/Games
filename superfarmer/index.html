@@ -2,7 +2,15 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src wss://broker.emqx.io:8084 wss://broker.hivemq.com:8884; img-src 'self' data:; worker-src blob:; object-src 'none'; base-uri 'self'"
+    />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌾</text></svg>"
+    />
     <title>Super Farmer</title>
     <meta name="description" content="Clean and simple digital edition of the classic board game Super Farmer." />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -14,10 +22,7 @@
 
     <!-- ===== START SCREEN ===== -->
     <div id="startScreen">
-      <a
-        href="../"
-        style="position: fixed; top: 18px; left: 18px; z-index: 510; display: inline-flex; align-items: center; gap: 6px; font-size: 0.82rem; font-weight: 600; color: #94a3b8; text-decoration: none; padding: 7px 14px; border-radius: 999px; background: rgba(15,23,42,0.75); border: 1px solid rgba(255,255,255,0.12); backdrop-filter: blur(8px);"
-      >← All Games</a>
+      <a class="back-link" href="../index.html">← All Games</a>
       <div class="start-glow-bg"></div>
       <div class="start-animals">
         <span>🐰</span><span>🐑</span><span>🐷</span><span>🐮</span><span>🐴</span>
@@ -157,14 +162,14 @@
 
           <!-- 2 Guard Dogs -->
           <div class="dogs-row">
-            <div class="dog-pill" id="slot-p1-malyPies" title="Small Dog — blocks Fox (🦊)">
+            <div class="dog-pill" id="slot-p1-smallDog" title="Small Dog — blocks Fox (🦊)">
               <span class="dog-emoji">🐕</span>
-              <span class="dog-count" id="p1-malyPies">0</span>
+              <span class="dog-count" id="p1-smallDog">0</span>
               <span class="dog-vs">vs 🦊</span>
             </div>
-            <div class="dog-pill" id="slot-p1-duzyPies" title="Big Dog — blocks Wolf (🐺)">
+            <div class="dog-pill" id="slot-p1-bigDog" title="Big Dog — blocks Wolf (🐺)">
               <span class="dog-emoji">🐩</span>
-              <span class="dog-count" id="p1-duzyPies">0</span>
+              <span class="dog-count" id="p1-bigDog">0</span>
               <span class="dog-vs">vs 🐺</span>
             </div>
           </div>
@@ -212,14 +217,14 @@
 
           <!-- 2 Guard Dogs -->
           <div class="dogs-row">
-            <div class="dog-pill" id="slot-p2-malyPies" title="Small Dog — blocks Fox (🦊)">
+            <div class="dog-pill" id="slot-p2-smallDog" title="Small Dog — blocks Fox (🦊)">
               <span class="dog-emoji">🐕</span>
-              <span class="dog-count" id="p2-malyPies">0</span>
+              <span class="dog-count" id="p2-smallDog">0</span>
               <span class="dog-vs">vs 🦊</span>
             </div>
-            <div class="dog-pill" id="slot-p2-duzyPies" title="Big Dog — blocks Wolf (🐺)">
+            <div class="dog-pill" id="slot-p2-bigDog" title="Big Dog — blocks Wolf (🐺)">
               <span class="dog-emoji">🐩</span>
-              <span class="dog-count" id="p2-duzyPies">0</span>
+              <span class="dog-count" id="p2-bigDog">0</span>
               <span class="dog-vs">vs 🐺</span>
             </div>
           </div>
@@ -344,6 +349,9 @@
       integrity="sha384-u4uqeACkFcoKl57rBQJHVGDd1pqhW4w8X3WjTu1ZksPdxoLqdt34jpoNkJisE25W"
       crossorigin="anonymous"
     ></script>
+    <script src="../shared/room.js"></script>
+    <script src="../shared/effects.js"></script>
+    <script src="logic.js"></script>
     <script src="script.js"></script>
   </body>
 </html>

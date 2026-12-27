@@ -1,21 +1,17 @@
 /* ──────────────────────────────────────────────────────────
-   WISIELEC – CYBER-OBSIDIAN & NEON MINIMALIST THEME
+   HANGMAN – CYBER-OBSIDIAN & NEON MINIMALIST THEME
    Fully Responsive & Clean Minimal Interface
    ────────────────────────────────────────────────────────── */
 
 :root {
   --bg-void: #05070d;
   --bg-panel: rgba(10, 15, 26, 0.78);
-  --bg-card: rgba(15, 23, 42, 0.65);
   --border-neon: rgba(0, 240, 255, 0.3);
   --border-subtle: rgba(255, 255, 255, 0.07);
-  --border-active: #00f0ff;
 
   --neon-cyan: #00f0ff;
-  --neon-cyan-glow: rgba(0, 240, 255, 0.35);
   --neon-purple: #9d4edd;
   --neon-emerald: #00ff9d;
-  --neon-emerald-glow: rgba(0, 255, 157, 0.25);
   --neon-crimson: #ff2a5f;
   --neon-crimson-glow: rgba(255, 42, 95, 0.3);
   --neon-amber: #ffb800;
@@ -630,12 +626,6 @@ body {
     0 0 20px rgba(0, 240, 255, 0.25);
 }
 
-.modal-actions {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
 .btn-secondary {
   width: 100%;
   padding: 12px 18px;
@@ -661,71 +651,6 @@ body {
 }
 
 .btn-secondary:active {
-  transform: translateY(0);
-}
-
-.share-result {
-  margin-top: 16px;
-  padding: 12px;
-  background: rgba(0, 255, 157, 0.07);
-  border: 1px solid rgba(0, 255, 157, 0.3);
-  border-radius: var(--radius-md);
-  text-align: left;
-  animation: fadeIn 0.2s ease;
-}
-
-.share-result.hidden {
-  display: none;
-}
-
-.share-feedback {
-  font-family: var(--font-ui);
-  font-size: 0.82rem;
-  font-weight: 700;
-  color: var(--neon-emerald);
-  margin-bottom: 8px;
-}
-
-.share-link-row {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-}
-
-.share-link-input {
-  flex: 1;
-  min-width: 0;
-  padding: 9px 10px;
-  background: rgba(5, 8, 15, 0.85);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: var(--radius-sm);
-  color: var(--text-secondary);
-  font-family: var(--font-mono);
-  font-size: 0.78rem;
-  outline: none;
-}
-
-.btn-copy {
-  padding: 9px 14px;
-  border: none;
-  border-radius: var(--radius-sm);
-  background: var(--neon-emerald);
-  color: #05070d;
-  font-family: var(--font-mono);
-  font-size: 0.78rem;
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  cursor: pointer;
-  flex-shrink: 0;
-  transition: filter 0.15s ease, transform 0.15s ease;
-}
-
-.btn-copy:hover {
-  filter: brightness(1.1);
-  transform: translateY(-1px);
-}
-
-.btn-copy:active {
   transform: translateY(0);
 }
 
@@ -1268,7 +1193,7 @@ body {
 /* ──────────────────────────────────────────────────────────
    VICTORY & DEFEAT RESULT (Minimalist)
    ────────────────────────────────────────────────────────── */
-.wynik-card {
+.result-card {
   grid-column: 1 / -1;
   display: flex;
   flex-direction: column;
@@ -1279,7 +1204,7 @@ body {
   width: 100%;
 }
 
-.wynik-emoji {
+.result-emoji {
   font-size: clamp(2.4rem, 6vw, 3.4rem);
   animation: bounceAnim 1s ease infinite alternate;
 }
@@ -1289,7 +1214,7 @@ body {
   to   { transform: translateY(-6px); }
 }
 
-.wynik-msg {
+.result-msg {
   font-family: var(--font-ui);
   font-size: clamp(1.4rem, 4vw, 1.85rem);
   font-weight: 800;
@@ -1297,7 +1222,7 @@ body {
   text-transform: uppercase;
 }
 
-.wynik-haslo {
+.result-word {
   font-family: var(--font-mono);
   font-size: clamp(0.95rem, 2.4vw, 1.15rem);
   color: #fff;
@@ -1309,7 +1234,7 @@ body {
   padding: 6px 14px;
 }
 
-.wynik-actions {
+.result-actions {
   display: flex;
   gap: 10px;
   margin-top: 4px;
@@ -1401,6 +1326,39 @@ body {
 
   .btn-action {
     width: 100%;
+  }
+}
+
+/* Phones: keep every header button on screen */
+@media (max-width: 480px) {
+  .game-header {
+    flex-wrap: wrap;
+  }
+
+  .brand-title {
+    display: none;
+  }
+
+  .actions {
+    margin-left: auto;
+  }
+
+  .scoreboard {
+    padding: 8px;
+  }
+
+  .score-player {
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 4px 8px;
+    padding: 6px;
+  }
+
+  .score-name {
+    order: -1;
+    width: 100%;
+    max-width: none;
+    text-align: center;
   }
 }
 
@@ -1544,16 +1502,16 @@ body {
     font-size: 0.82rem;
   }
 
-  .wynik-card {
+  .result-card {
     padding: 6px 4px;
     gap: 6px;
   }
 
-  .wynik-emoji {
+  .result-emoji {
     font-size: 2rem;
   }
 
-  .wynik-msg {
+  .result-msg {
     font-size: 1.2rem;
   }
 
@@ -1582,3 +1540,25 @@ body {
   }
 }
 
+/* Link back to the list of games */
+.back-link {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  display: inline-flex;
+  padding: 7px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.75);
+  color: #94a3b8;
+  font-size: 0.82rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+
+.back-link:hover,
+.back-link:focus-visible {
+  color: #fff;
+  border-color: rgba(255, 255, 255, 0.35);
+}

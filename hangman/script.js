@@ -1,15 +1,10 @@
-// ──────────────────────────────────────────────────────────
-//  HANGMAN – ONLINE 2P (MQTT WebSockets) & LOCAL 2P ENGINE
-// ──────────────────────────────────────────────────────────
+"use strict";
 
-const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-const MAX_MISTAKES = 9;
+// Hangman interface: lobby, rounds and online sync. The rules are in logic.js.
 
-const MQTT_BROKERS = [
-  "wss://broker.emqx.io:8084/mqtt",
-  "wss://broker.hivemq.com:8884/mqtt"
-];
-const ROOM_TOPIC_PREFIX = "hangman-cyber-v1/room/";
+const ROOM_TOPIC_PREFIX = "hangman-game-v2/room/";
+const ROOM_CODE_LENGTH = 5;
+const OFFLINE_MESSAGE = "Could not connect to server. Check your internet connection.";
 
 // ──────────────────────────────────────────────────────────
 //  Match & Round State
@@ -31,7 +26,6 @@ let match = {
 
 let selectedMode = "online";
 let selectedOnlineTab = "create";
-let soundEnabled = true;
 let pendingConfirmAction = "exit";
 
 // Online Network State
@@ -46,10 +40,12 @@ let net = {
   connected: false,
   inMatch: false,
   joinTimeout: null,
-  helloInterval: null,
-  msgCounter: 0,
-  seenMsgIds: new Set()
+  helloInterval: null
 };
+
+function cleanName(raw, fallback) {
+  return cleanText(raw).slice(0, 16).trim() || fallback;
+}
 
 function getGuesserIdx() {
   return match.setterIdx === 0 ? 1 : 0;
@@ -66,152 +62,39 @@ function isLocalGuesser() {
 }
 
 // ──────────────────────────────────────────────────────────
-//  Web Audio API – Procedural Sound Synthesizer
+//  Sound & Confetti
 // ──────────────────────────────────────────────────────────
-let audioCtx = null;
+const sound = new SoundPlayer("hangman_muted");
 
-function getAudioContext() {
-  if (!audioCtx) {
-    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-    if (AudioContextClass) {
-      audioCtx = new AudioContextClass();
-    }
-  }
-  if (audioCtx && audioCtx.state === "suspended") {
-    audioCtx.resume();
-  }
-  return audioCtx;
-}
+const confetti = new Confetti(
+  document.getElementById("confetti-canvas"),
+  ["#00F0FF", "#9D4EDD", "#00FF9D", "#FF2A5F", "#FFB800", "#FFFFFF"]
+);
 
-function playSound(type) {
-  if (!soundEnabled) return;
-  try {
-    const ctx = getAudioContext();
-    if (!ctx) return;
+const SOUNDS = {
+  click: [{ freq: [600, 800], length: 0.035, wave: "sine", volume: 0.08 }],
+  correct: arpeggio([523.25, 659.25, 783.99], 0.035, { length: 0.2, volume: 0.09 }),
+  wrong: [{ freq: [150, 100], length: 0.16, wave: "sawtooth", volume: 0.12 }],
+  hint: arpeggio([587.33, 739.99, 880, 1174.66], 0.05, { length: 0.18, wave: "sine" }),
+  win: arpeggio([523.25, 659.25, 783.99, 1046.5], 0.1, { length: 0.3, volume: 0.15 }),
+  lose: arpeggio([220, 207.65, 196, 185], 0.12, { length: 0.18, wave: "sawtooth" })
+};
 
-    const now = ctx.currentTime;
-
-    if (type === "click") {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = "sine";
-      osc.frequency.setValueAtTime(600, now);
-      osc.frequency.exponentialRampToValueAtTime(800, now + 0.035);
-      gain.gain.setValueAtTime(0.08, now);
-      gain.gain.linearRampToValueAtTime(0.001, now + 0.035);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(now);
-      osc.stop(now + 0.04);
-    } else if (type === "correct") {
-      [523.25, 659.25, 783.99].forEach((freq, i) => {
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = "triangle";
-        osc.frequency.setValueAtTime(freq, now + i * 0.035);
-        gain.gain.setValueAtTime(0.09, now + i * 0.035);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start(now + i * 0.035);
-        osc.stop(now + 0.26);
-      });
-    } else if (type === "wrong") {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = "sawtooth";
-      osc.frequency.setValueAtTime(150, now);
-      osc.frequency.linearRampToValueAtTime(100, now + 0.16);
-      gain.gain.setValueAtTime(0.12, now);
-      gain.gain.linearRampToValueAtTime(0.001, now + 0.16);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(now);
-      osc.stop(now + 0.16);
-    } else if (type === "hint") {
-      [587.33, 739.99, 880, 1174.66].forEach((freq, idx) => {
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = "sine";
-        osc.frequency.setValueAtTime(freq, now + idx * 0.05);
-        gain.gain.setValueAtTime(0.1, now + idx * 0.05);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.05 + 0.18);
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start(now + idx * 0.05);
-        osc.stop(now + idx * 0.05 + 0.2);
-      });
-    } else if (type === "win") {
-      const notes = [
-        { f: 523.25, d: 0.1, t: 0 },
-        { f: 659.25, d: 0.1, t: 0.1 },
-        { f: 783.99, d: 0.1, t: 0.2 },
-        { f: 1046.5, d: 0.35, t: 0.3 }
-      ];
-      notes.forEach((n) => {
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = "triangle";
-        osc.frequency.setValueAtTime(n.f, now + n.t);
-        gain.gain.setValueAtTime(0.15, now + n.t);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + n.t + n.d);
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start(now + n.t);
-        osc.stop(now + n.t + n.d + 0.02);
-      });
-    } else if (type === "lose") {
-      [220, 207.65, 196, 185].forEach((freq, idx) => {
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = "sawtooth";
-        osc.frequency.setValueAtTime(freq, now + idx * 0.12);
-        gain.gain.setValueAtTime(0.1, now + idx * 0.12);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.12 + 0.18);
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start(now + idx * 0.12);
-        osc.stop(now + idx * 0.12 + 0.2);
-      });
-    }
-  } catch (e) {
-    console.warn("Audio error:", e);
-  }
+function playSound(name) {
+  sound.play(SOUNDS[name]);
 }
 
 function toggleSound() {
-  soundEnabled = !soundEnabled;
-  try {
-    localStorage.setItem("wisielec_sound", soundEnabled ? "1" : "0");
-  } catch (_) {}
+  sound.toggle();
   updateSoundButton();
-  if (soundEnabled) {
-    getAudioContext();
-    playSound("click");
-  }
+  playSound("click");
 }
 
 function updateSoundButton() {
   const btn = document.getElementById("btn-sound");
-  const icon = document.getElementById("sound-icon");
-  if (btn) {
-    if (icon) icon.textContent = soundEnabled ? "🔊" : "🔇";
-    btn.classList.toggle("muted", !soundEnabled);
-    btn.setAttribute(
-      "title",
-      soundEnabled ? "Sound enabled (Click to mute)" : "Sound muted (Click to unmute)"
-    );
-  }
-}
-
-function loadSoundPreference() {
-  try {
-    const soundSaved = localStorage.getItem("wisielec_sound");
-    if (soundSaved !== null) {
-      soundEnabled = soundSaved === "1";
-    }
-  } catch (_) {}
-  updateSoundButton();
+  document.getElementById("sound-icon").textContent = sound.muted ? "🔇" : "🔊";
+  btn.classList.toggle("muted", sound.muted);
+  btn.title = sound.muted ? "Sound muted (Click to unmute)" : "Sound enabled (Click to mute)";
 }
 
 // ──────────────────────────────────────────────────────────
@@ -258,37 +141,9 @@ function setOnlineStatus(msg, type = "") {
 // ──────────────────────────────────────────────────────────
 //  MQTT Online Networking
 // ──────────────────────────────────────────────────────────
-function generateRoomCode() {
-  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-  let code = "";
-  for (let i = 0; i < 5; i++) {
-    code += chars[Math.floor(Math.random() * chars.length)];
-  }
-  return code;
-}
-
-function makeSenderId() {
-  return "hm_" + Math.random().toString(36).slice(2, 10) + "_" + Date.now().toString(36);
-}
-
-function nextMsgId() {
-  net.msgCounter += 1;
-  return `${net.senderId}_${net.msgCounter}`;
-}
 
 function sendNet(payload) {
-  if (net.client && net.client.connected && net.topic) {
-    try {
-      const envelope = {
-        ...payload,
-        senderId: net.senderId,
-        msgId: nextMsgId()
-      };
-      net.client.publish(net.topic, JSON.stringify(envelope), { qos: 1 });
-    } catch (err) {
-      console.error("Failed to send network message:", err);
-    }
-  }
+  publishToRoom(net.client, net.topic, net.senderId, payload);
 }
 
 function cleanupOnlineSession(notifyPeer = true) {
@@ -318,8 +173,6 @@ function cleanupOnlineSession(notifyPeer = true) {
   net.roomCode = "";
   net.isHost = false;
   net.myPlayerIdx = 0;
-  net.msgCounter = 0;
-  net.seenMsgIds.clear();
 
   const waitBox = document.getElementById("room-waiting-box");
   const createBtn = document.getElementById("btn-create-room");
@@ -340,111 +193,46 @@ function cleanupOnlineSession(notifyPeer = true) {
   setOnlineStatus("");
 }
 
-function connectMqttWithFallback(brokerIdx, roomTopic, onReady, onFail) {
-  if (typeof mqtt === "undefined") {
-    onFail("mqtt-missing");
-    return;
-  }
-  if (brokerIdx >= MQTT_BROKERS.length) {
-    onFail("all-brokers-failed");
-    return;
-  }
-
-  const brokerUrl = MQTT_BROKERS[brokerIdx];
-  const senderId = net.senderId;
-  let settled = false;
-
-  const client = mqtt.connect(brokerUrl, {
-    clientId: senderId,
-    clean: true,
-    connectTimeout: 6000,
-    reconnectPeriod: 3000,
-    keepalive: 25,
-    will: {
-      topic: roomTopic,
-      payload: JSON.stringify({ type: "LEAVE", senderId, msgId: "will_" + senderId }),
-      qos: 1,
-      retain: false
-    }
-  });
-
-  net.client = client;
-
-  const guard = setTimeout(() => {
-    if (!settled) {
-      settled = true;
-      try {
-        client.end(true);
-      } catch (_) {}
-      if (net.client === client) net.client = null;
-      connectMqttWithFallback(brokerIdx + 1, roomTopic, onReady, onFail);
-    }
-  }, 6500);
-
-  client.on("connect", () => {
-    if (net.client !== client) return;
-    client.subscribe(roomTopic, { qos: 1 }, (err) => {
-      if (settled) return;
-      clearTimeout(guard);
-      settled = true;
-      if (err) {
-        try {
-          client.end(true);
-        } catch (_) {}
-        if (net.client === client) net.client = null;
-        connectMqttWithFallback(brokerIdx + 1, roomTopic, onReady, onFail);
-        return;
-      }
-      onReady(client);
-    });
-  });
-
-  client.on("message", (topic, message) => {
-    if (net.client !== client || topic !== roomTopic) return;
-    let msg;
-    try {
-      msg = JSON.parse(message.toString());
-    } catch (_) {
-      return;
-    }
-    if (!msg || typeof msg !== "object") return;
-    if (msg.senderId === net.senderId) return;
-    if (msg.msgId) {
-      if (net.seenMsgIds.has(msg.msgId)) return;
-      net.seenMsgIds.add(msg.msgId);
-      if (net.seenMsgIds.size > 300) {
-        const first = net.seenMsgIds.values().next().value;
-        net.seenMsgIds.delete(first);
-      }
-    }
-    handleNetMessage(msg);
-  });
-
-  client.on("error", () => {
-    if (!settled) {
-      clearTimeout(guard);
-      settled = true;
-      try {
-        client.end(true);
-      } catch (_) {}
-      if (net.client === client) net.client = null;
-      connectMqttWithFallback(brokerIdx + 1, roomTopic, onReady, onFail);
+function openConnection(brokerIdx, onReady, onFail) {
+  net.client = connectToRoom({
+    brokerIdx,
+    topic: net.topic,
+    senderId: net.senderId,
+    isCurrent: (client) => net.client === client,
+    onReady,
+    onFail,
+    onMessage: handleNetMessage,
+    onConnectionLost: () => {
+      if (net.inMatch) showDisconnected("⚠️ Connection lost.");
     }
   });
 }
 
-function createOnlineRoom() {
-  getAudioContext();
-  playSound("click");
+function showDisconnected(text) {
+  net.connected = false;
+  if (net.client) {
+    const oldClient = net.client;
+    net.client = null;
+    oldClient.end(true);
+  }
+  document.getElementById("disconnect-text").textContent = text;
+  document.getElementById("disconnect-banner").classList.remove("hidden");
+}
+
+function createOnlineRoom(brokerIdx = 0) {
+  if (brokerIdx === 0) playSound("click");
   cleanupOnlineSession(false);
 
-  const nameInput = document.getElementById("online-name-input");
-  const hostName = (nameInput.value || "").trim().slice(0, 16) || "Player 1";
+  if (!isOnlineAvailable()) {
+    setOnlineStatus(OFFLINE_MESSAGE, "error");
+    return;
+  }
 
-  const code = generateRoomCode();
+  const hostName = cleanName(document.getElementById("online-name-input").value, "Player 1");
+  const code = createRoomCode(ROOM_CODE_LENGTH, brokerIdx);
   net.roomCode = code;
   net.topic = ROOM_TOPIC_PREFIX + code;
-  net.senderId = makeSenderId();
+  net.senderId = createSenderId("hm");
   net.isHost = true;
   net.myPlayerIdx = 0;
 
@@ -453,9 +241,8 @@ function createOnlineRoom() {
   createBtn.querySelector("span").textContent = "CONNECTING...";
   setOnlineStatus("Connecting to online server...");
 
-  connectMqttWithFallback(
-    0,
-    net.topic,
+  openConnection(
+    brokerIdx,
     () => {
       net.connected = true;
       match.names[0] = hostName;
@@ -466,33 +253,41 @@ function createOnlineRoom() {
       setOnlineStatus("Room ready! Share the code or invite link.", "success");
     },
     () => {
+      if (brokerIdx + 1 < MQTT_BROKERS.length) {
+        createOnlineRoom(brokerIdx + 1);
+        return;
+      }
       cleanupOnlineSession(false);
-      setOnlineStatus("Could not connect to server. Check your internet connection.", "error");
+      setOnlineStatus(OFFLINE_MESSAGE, "error");
     }
   );
 }
 
 function joinOnlineRoom() {
-  getAudioContext();
   playSound("click");
 
   const codeInput = document.getElementById("join-code-input");
-  const code = (codeInput.value || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
-  if (code.length !== 5) {
+  const code = normalizeRoomCode(codeInput.value);
+  const brokerIdx = getRoomBroker(code, ROOM_CODE_LENGTH);
+  if (brokerIdx === -1) {
     pulseError(codeInput);
     playSound("wrong");
-    setOnlineStatus("Enter a valid 5-character room code.", "error");
+    setOnlineStatus("Enter a valid room code.", "error");
     return;
   }
 
   cleanupOnlineSession(false);
 
-  const nameInput = document.getElementById("online-name-input");
-  const guestName = (nameInput.value || "").trim().slice(0, 16) || "Player 2";
+  if (!isOnlineAvailable()) {
+    setOnlineStatus(OFFLINE_MESSAGE, "error");
+    return;
+  }
+
+  const guestName = cleanName(document.getElementById("online-name-input").value, "Player 2");
 
   net.roomCode = code;
   net.topic = ROOM_TOPIC_PREFIX + code;
-  net.senderId = makeSenderId();
+  net.senderId = createSenderId("hm");
   net.isHost = false;
   net.myPlayerIdx = 1;
 
@@ -501,9 +296,8 @@ function joinOnlineRoom() {
   joinBtn.querySelector("span").textContent = "JOINING...";
   setOnlineStatus(`Connecting to room ${code}...`);
 
-  connectMqttWithFallback(
-    0,
-    net.topic,
+  openConnection(
+    brokerIdx,
     () => {
       net.connected = true;
       const sendHello = () => sendNet({ type: "HELLO", name: guestName });
@@ -519,7 +313,7 @@ function joinOnlineRoom() {
     },
     () => {
       cleanupOnlineSession(false);
-      setOnlineStatus("Could not connect to server. Check your internet connection.", "error");
+      setOnlineStatus(OFFLINE_MESSAGE, "error");
     }
   );
 }
@@ -532,24 +326,21 @@ function cancelOnlineLobby() {
 function handleNetMessage(msg) {
   if (msg.type === "HELLO" && net.isHost && !net.inMatch) {
     net.peerSenderId = msg.senderId;
-    const guestName = (typeof msg.name === "string" ? msg.name.trim().slice(0, 16) : "") || "Player 2";
+    const guestName = cleanName(msg.name, "Player 2");
     const hostName = match.names[0] || "Player 1";
 
     sendNet({
       type: "START_MATCH",
       names: [hostName, guestName],
-      scores: [0, 0],
-      round: 1,
-      setterIdx: 0,
       target: net.peerSenderId
     });
 
-    beginOnlineMatch([hostName, guestName], [0, 0], 1, 0);
+    beginOnlineMatch([hostName, guestName]);
     return;
   }
 
-  if (msg.type === "START_MATCH" && !net.isHost) {
-    if (msg.target && msg.target !== net.senderId) return;
+  if (msg.type === "START_MATCH" && !net.isHost && !net.inMatch) {
+    if (msg.target !== net.senderId) return;
     if (net.joinTimeout) {
       clearTimeout(net.joinTimeout);
       net.joinTimeout = null;
@@ -559,30 +350,26 @@ function handleNetMessage(msg) {
       net.helloInterval = null;
     }
     net.peerSenderId = msg.senderId;
-    beginOnlineMatch(
-      Array.isArray(msg.names) ? msg.names : ["Player 1", "Player 2"],
-      Array.isArray(msg.scores) ? msg.scores : [0, 0],
-      msg.round || 1,
-      msg.setterIdx || 0
-    );
+    beginOnlineMatch([cleanName(msg.names?.[0], "Player 1"), cleanName(msg.names?.[1], "Player 2")]);
     return;
   }
 
-  if (!net.inMatch) return;
+  // From here on, only the opponent may change the match
+  if (!net.inMatch || msg.senderId !== net.peerSenderId) return;
 
   if (msg.type === "WORD_SET") {
-    if (msg.round !== match.round) return;
+    if (msg.round !== match.round || match.phase !== "WAITING_WORD") return;
     const cleanWord = sanitizeWord(msg.word);
     if (!cleanWord) return;
-    const cleanCat = sanitizeCategory(msg.category);
+    const cleanCat = cleanText(msg.category);
     startRoundPlay(cleanWord, cleanCat);
     return;
   }
 
   if (msg.type === "GUESS") {
-    if (msg.round !== match.round || match.phase !== "PLAYING") return;
-    const letter = typeof msg.letter === "string" ? msg.letter.toUpperCase() : "";
-    if (!ALPHABET.includes(letter)) return;
+    if (msg.round !== match.round || match.phase !== "PLAYING" || isLocalGuesser()) return;
+    const letter = msg.letter;
+    if (!isLetter(letter)) return;
     if (msg.isHint) {
       match.hintUsed = true;
       updateHintButton();
@@ -614,8 +401,7 @@ function handleNetMessage(msg) {
   }
 
   if (msg.type === "LEAVE") {
-    net.connected = false;
-    document.getElementById("disconnect-banner").classList.remove("hidden");
+    showDisconnected("⚠️ Opponent disconnected from the room.");
   }
 }
 
@@ -687,13 +473,13 @@ function clearUrlParams() {
 // ──────────────────────────────────────────────────────────
 //  Match Starters (Online & Local)
 // ──────────────────────────────────────────────────────────
-function beginOnlineMatch(names, scores, round, setterIdx) {
+function beginOnlineMatch(names) {
   net.inMatch = true;
   match.mode = "online";
-  match.names = [names[0] || "Player 1", names[1] || "Player 2"];
-  match.scores = [scores[0] || 0, scores[1] || 0];
-  match.round = round || 1;
-  match.setterIdx = setterIdx === 1 ? 1 : 0;
+  match.names = names;
+  match.scores = [0, 0];
+  match.round = 1;
+  match.setterIdx = 0;
 
   clearUrlParams();
   document.getElementById("disconnect-banner").classList.add("hidden");
@@ -711,12 +497,11 @@ function beginOnlineMatch(names, scores, round, setterIdx) {
 }
 
 function startLocalMatch() {
-  getAudioContext();
   playSound("click");
   cleanupOnlineSession(false);
 
-  const p1 = (document.getElementById("local-p1-input").value || "").trim().slice(0, 16) || "Player 1";
-  const p2 = (document.getElementById("local-p2-input").value || "").trim().slice(0, 16) || "Player 2";
+  const p1 = cleanName(document.getElementById("local-p1-input").value, "Player 1");
+  const p2 = cleanName(document.getElementById("local-p2-input").value, "Player 2");
 
   match.mode = "local";
   match.names = [p1, p2];
@@ -736,7 +521,7 @@ function startLocalMatch() {
 //  Phase 1: Word & Category Setup
 // ──────────────────────────────────────────────────────────
 function enterWordSetupPhase() {
-  stopConfetti();
+  confetti.stop();
   match.secretWord = "";
   match.secretCategory = "";
   match.hiddenWord = [];
@@ -781,9 +566,9 @@ function enterWordSetupPhase() {
 }
 
 function resetWordInputs() {
-  const catInput = document.getElementById("kategoria-input");
+  const catInput = document.getElementById("category-input");
   const catCounter = document.getElementById("cat-counter");
-  const wordInput = document.getElementById("haslo-input");
+  const wordInput = document.getElementById("word-input");
   const wordCounter = document.getElementById("char-counter");
 
   if (catInput && catCounter) {
@@ -799,26 +584,13 @@ function resetWordInputs() {
   }
 }
 
-function sanitizeCategory(raw) {
-  if (typeof raw !== "string") return "";
-  return raw.trim().replace(/\s+/g, " ").slice(0, 32);
-}
-
-function sanitizeWord(raw) {
-  if (typeof raw !== "string") return "";
-  const word = raw.trim().replace(/\s+/g, " ").toUpperCase().slice(0, 32);
-  const letterCount = (word.match(/[A-Z]/g) || []).length;
-  return letterCount >= 2 ? word : "";
-}
-
 function submitSecretWord() {
-  getAudioContext();
   if (match.phase !== "SET_WORD") return;
 
-  const catInput = document.getElementById("kategoria-input");
-  const wordInput = document.getElementById("haslo-input");
-  const category = sanitizeCategory(catInput ? catInput.value : "");
-  const word = sanitizeWord(wordInput ? wordInput.value : "");
+  const catInput = document.getElementById("category-input");
+  const wordInput = document.getElementById("word-input");
+  const category = cleanText(catInput.value);
+  const word = sanitizeWord(wordInput.value);
 
   if (!word) {
     pulseError(wordInput);
@@ -862,7 +634,7 @@ function startRoundPlay(word, category) {
   match.guessedLetters.clear();
   match.phase = "PLAYING";
 
-  stopConfetti();
+  confetti.stop();
 
   // Reset hangman SVG pieces
   for (let i = 0; i <= 8; i++) {
@@ -873,10 +645,7 @@ function startRoundPlay(word, category) {
     }
   }
 
-  match.hiddenWord = Array.from(match.secretWord).map((c) => {
-    if (ALPHABET.includes(c)) return "_";
-    return c;
-  });
+  match.hiddenWord = hideWord(match.secretWord);
 
   document.getElementById("phase-set-word").classList.add("hidden");
   document.getElementById("phase-waiting-word").classList.add("hidden");
@@ -950,12 +719,12 @@ function updateSpectateUI() {
 //  Word Tiles Board & Keyboard
 // ──────────────────────────────────────────────────────────
 function renderWord(animate = false) {
-  const container = document.getElementById("rozw");
+  const container = document.getElementById("word-board");
   if (!container) return;
 
   container.innerHTML = "";
 
-  const words = match.secretWord.split(" ");
+  const words = match.secretWord.split(" ").map((word) => Array.from(word));
   const maxWordLen = words.reduce((max, w) => Math.max(max, w.length), 0);
   container.classList.toggle("compact", maxWordLen >= 8 && maxWordLen < 13);
   container.classList.toggle("ultra-compact", maxWordLen >= 13);
@@ -973,7 +742,7 @@ function renderWord(animate = false) {
       const box = document.createElement("div");
       box.className = "letter-box";
 
-      if (ALPHABET.includes(charExpected)) {
+      if (isLetter(charExpected)) {
         if (charHidden !== "_") {
           box.textContent = charHidden;
           box.classList.add("revealed");
@@ -996,10 +765,10 @@ function renderWord(animate = false) {
 }
 
 function renderKeyboard() {
-  const klaw = document.getElementById("klawiatura");
-  if (!klaw) return;
-  klaw.innerHTML = "";
-  klaw.classList.toggle("locked", !isLocalGuesser());
+  const keyboard = document.getElementById("keyboard");
+  if (!keyboard) return;
+  keyboard.innerHTML = "";
+  keyboard.classList.toggle("locked", !isLocalGuesser());
 
   ALPHABET.split("").forEach((letter) => {
     const btn = document.createElement("button");
@@ -1010,10 +779,9 @@ function renderKeyboard() {
     btn.setAttribute("aria-label", "Letter " + letter);
     btn.onclick = () => {
       if (!isLocalGuesser()) return;
-      getAudioContext();
       handleLocalGuess(letter, false);
     };
-    klaw.appendChild(btn);
+    keyboard.appendChild(btn);
   });
 }
 
@@ -1041,21 +809,14 @@ function applyGuess(letter, isHint = false) {
   match.guessedLetters.add(letter);
 
   const keyBtn = document.getElementById("key-" + letter);
-  const chars = Array.from(match.secretWord);
 
-  if (chars.includes(letter)) {
+  if (revealLetter(match.secretWord, match.hiddenWord, letter)) {
     if (keyBtn) keyBtn.classList.add("correct");
     if (!isHint) playSound("correct");
 
-    for (let i = 0; i < chars.length; i++) {
-      if (chars[i] === letter) {
-        match.hiddenWord[i] = letter;
-      }
-    }
-
     renderWord(true);
 
-    if (!match.hiddenWord.includes("_")) {
+    if (isSolved(match.hiddenWord)) {
       match.phase = "ROUND_OVER";
       if (endRoundTimerId) clearTimeout(endRoundTimerId);
       endRoundTimerId = setTimeout(() => {
@@ -1088,16 +849,7 @@ function applyGuess(letter, isHint = false) {
 function useHint() {
   if (match.phase !== "PLAYING" || match.hintUsed || !isLocalGuesser()) return;
 
-  getAudioContext();
-
-  const unrevealed = [];
-  for (let i = 0; i < match.secretWord.length; i++) {
-    const l = match.secretWord[i];
-    if (ALPHABET.includes(l) && match.hiddenWord[i] === "_" && !unrevealed.includes(l)) {
-      unrevealed.push(l);
-    }
-  }
-
+  const unrevealed = getHintLetters(match.secretWord, match.hiddenWord);
   if (unrevealed.length === 0) return;
 
   const hintLetter = unrevealed[Math.floor(Math.random() * unrevealed.length)];
@@ -1133,7 +885,7 @@ function updateHintButton() {
 //  UI Updates for Mistakes
 // ──────────────────────────────────────────────────────────
 function updateMistakesUI() {
-  const val = document.getElementById("licznik-bledow");
+  const val = document.getElementById("mistake-count");
   if (val) val.textContent = match.mistakes;
 
   const percent = (match.mistakes / MAX_MISTAKES) * 100;
@@ -1178,8 +930,8 @@ function endRound(guesserWon) {
   updateScoreboardUI();
   updateHintButton();
 
-  const klaw = document.getElementById("klawiatura");
-  klaw.classList.remove("locked");
+  const keyboard = document.getElementById("keyboard");
+  keyboard.classList.remove("locked");
 
   const localWon = match.mode === "local" ? guesserWon : winnerIdx === net.myPlayerIdx;
   const color = localWon ? "var(--neon-emerald)" : "var(--neon-crimson)";
@@ -1189,7 +941,7 @@ function endRound(guesserWon) {
 
   if (localWon) {
     playSound("win");
-    startConfetti();
+    confetti.start();
   } else {
     playSound("lose");
   }
@@ -1198,26 +950,26 @@ function endRound(guesserWon) {
     revealFullWordOnLoss();
   }
 
-  klaw.innerHTML = "";
+  keyboard.innerHTML = "";
 
   const card = document.createElement("div");
-  card.className = `wynik-card ${localWon ? "win" : "lose"}`;
+  card.className = `result-card ${localWon ? "win" : "lose"}`;
 
   const emojiEl = document.createElement("div");
-  emojiEl.className = "wynik-emoji";
+  emojiEl.className = "result-emoji";
   emojiEl.textContent = emoji;
 
   const msgEl = document.createElement("div");
-  msgEl.className = "wynik-msg";
+  msgEl.className = "result-msg";
   msgEl.style.color = color;
   msgEl.textContent = msg;
 
   const wordEl = document.createElement("div");
-  wordEl.className = "wynik-haslo";
+  wordEl.className = "result-word";
   wordEl.textContent = match.secretWord;
 
   const actionsEl = document.createElement("div");
-  actionsEl.className = "wynik-actions";
+  actionsEl.className = "result-actions";
 
   const nextBtn = document.createElement("button");
   nextBtn.type = "button";
@@ -1230,16 +982,16 @@ function endRound(guesserWon) {
   card.appendChild(msgEl);
   card.appendChild(wordEl);
   card.appendChild(actionsEl);
-  klaw.appendChild(card);
+  keyboard.appendChild(card);
 }
 
 function revealFullWordOnLoss() {
-  const container = document.getElementById("rozw");
+  const container = document.getElementById("word-board");
   if (!container) return;
 
   const boxes = container.querySelectorAll(".letter-box");
   let charIdx = 0;
-  const letterChars = Array.from(match.secretWord).filter((c) => ALPHABET.includes(c));
+  const letterChars = Array.from(match.secretWord).filter(isLetter);
 
   boxes.forEach((box) => {
     if (!box.classList.contains("symbol")) {
@@ -1338,7 +1090,7 @@ function exitToLobby() {
     clearTimeout(endRoundTimerId);
     endRoundTimerId = null;
   }
-  stopConfetti();
+  confetti.stop();
   match.phase = "LOBBY";
   if (match.mode === "online" || net.client) {
     cleanupOnlineSession(true);
@@ -1365,102 +1117,10 @@ document.addEventListener("keydown", (e) => {
   if (match.phase !== "PLAYING" || !isLocalGuesser()) return;
 
   const key = e.key.toUpperCase();
-  if (ALPHABET.includes(key)) {
-    getAudioContext();
+  if (isLetter(key)) {
     handleLocalGuess(key, false);
   } else if (e.key === "1") {
     useHint();
-  }
-});
-
-// ──────────────────────────────────────────────────────────
-//  Lightweight Confetti Engine (Cyber Palette)
-// ──────────────────────────────────────────────────────────
-let confettiActive = false;
-let confettiAnimId = null;
-const particles = [];
-const CONFETTI_COLORS = ["#00F0FF", "#9D4EDD", "#00FF9D", "#FF2A5F", "#FFB800", "#FFFFFF"];
-
-function startConfetti() {
-  const canvas = document.getElementById("confetti-canvas");
-  if (!canvas) return;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return;
-
-  canvas.width = window.innerWidth;
-  canvas.height = window.innerHeight;
-  particles.length = 0;
-
-  for (let i = 0; i < 90; i++) {
-    particles.push({
-      x: canvas.width / 2 + (Math.random() - 0.5) * 200,
-      y: canvas.height * 0.4 + (Math.random() - 0.5) * 100,
-      vx: (Math.random() - 0.5) * 12,
-      vy: (Math.random() - 0.8) * 14,
-      size: Math.random() * 7 + 4,
-      color: CONFETTI_COLORS[Math.floor(Math.random() * CONFETTI_COLORS.length)],
-      rotation: Math.random() * 360,
-      rotSpeed: (Math.random() - 0.5) * 10,
-      opacity: 1
-    });
-  }
-
-  confettiActive = true;
-
-  function render() {
-    if (!confettiActive) return;
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-    let alive = 0;
-    particles.forEach((p) => {
-      p.x += p.vx;
-      p.y += p.vy;
-      p.vy += 0.32;
-      p.vx *= 0.98;
-      p.rotation += p.rotSpeed;
-      if (p.y > canvas.height * 0.6) p.opacity -= 0.018;
-
-      if (p.opacity > 0 && p.y < canvas.height + 40) {
-        alive++;
-        ctx.save();
-        ctx.translate(p.x, p.y);
-        ctx.rotate((p.rotation * Math.PI) / 180);
-        ctx.globalAlpha = Math.max(0, p.opacity);
-        ctx.fillStyle = p.color;
-        ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.6);
-        ctx.restore();
-      }
-    });
-
-    if (alive > 0 && confettiActive) {
-      confettiAnimId = requestAnimationFrame(render);
-    } else {
-      stopConfetti();
-    }
-  }
-
-  if (confettiAnimId) cancelAnimationFrame(confettiAnimId);
-  render();
-}
-
-function stopConfetti() {
-  confettiActive = false;
-  if (confettiAnimId) {
-    cancelAnimationFrame(confettiAnimId);
-    confettiAnimId = null;
-  }
-  const canvas = document.getElementById("confetti-canvas");
-  if (canvas) {
-    const ctx = canvas.getContext("2d");
-    if (ctx) ctx.clearRect(0, 0, canvas.width, canvas.height);
-  }
-}
-
-window.addEventListener("resize", () => {
-  const canvas = document.getElementById("confetti-canvas");
-  if (canvas && confettiActive) {
-    canvas.width = window.innerWidth;
-    canvas.height = window.innerHeight;
   }
 });
 
@@ -1474,12 +1134,12 @@ window.addEventListener("beforeunload", () => {
 //  Bootstrap
 // ──────────────────────────────────────────────────────────
 window.addEventListener("DOMContentLoaded", () => {
-  loadSoundPreference();
+  updateSoundButton();
 
   // Wire up category & secret word inputs
-  const catInput = document.getElementById("kategoria-input");
+  const catInput = document.getElementById("category-input");
   const catCounter = document.getElementById("cat-counter");
-  const wordInput = document.getElementById("haslo-input");
+  const wordInput = document.getElementById("word-input");
   const wordCounter = document.getElementById("char-counter");
 
   if (catInput && catCounter) {
@@ -1516,7 +1176,7 @@ window.addEventListener("DOMContentLoaded", () => {
 
   // Auto-open Join Room if opened via invite link (?room=XXXXX)
   const params = new URLSearchParams(window.location.search);
-  const roomFromUrl = (params.get("room") || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+  const roomFromUrl = normalizeRoomCode(params.get("room"));
   if (roomFromUrl) {
     selectMode("online");
     selectOnlineTab("join");
@@ -1524,3 +1184,4 @@ window.addEventListener("DOMContentLoaded", () => {
     setOnlineStatus(`Invited to room ${roomFromUrl}. Enter your name and click Join!`, "success");
   }
 });
+

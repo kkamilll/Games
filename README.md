@@ -1,45 +1,53 @@
-# 🎮 Web Games Arcade
+# Games
 
-A collection of three classic multiplayer browser games — **Hangman**, **Ludo**, and **Super Farmer** — unified under a single landing page and built with pure HTML, CSS, and Vanilla JavaScript.
+[![CI](https://github.com/kkamilll/Games/actions/workflows/ci.yml/badge.svg)](https://github.com/kkamilll/Games/actions/workflows/ci.yml)
 
-**Tech Stack:** `HTML5` · `CSS3` · `SVG` · `Vanilla JavaScript` · `MQTT over WebSockets` · `Web Audio API`
+Hangman, Ludo and Super Farmer in the browser. Play on one device, or online with a room code. Written in plain HTML, CSS and JavaScript, with no framework and no backend.
 
-## Included Games
+**[Play the games](https://kkamilll.github.io/Games/)**
 
-| Game | Path | Modes | Standalone Repo |
-| :--- | :--- | :--- | :--- |
-| ⚡ **Hangman** | `/hangman/` | Online 2P, Local 2P | [kkamilll/hangman](https://github.com/kkamilll/hangman) |
-| 🎲 **Ludo** | `/ludo/` | 2–4 Players, Online Room, Bots | [kkamilll/ludo](https://github.com/kkamilll/ludo) |
-| 🌾 **Super Farmer** | `/superfarmer/` | Online 2P, Local 2P, vs AI | [kkamilll/superfarmer](https://github.com/kkamilll/superfarmer) |
+| Hangman | Ludo | Super Farmer |
+| :---: | :---: | :---: |
+| ![Hangman](docs/hangman.png) | ![Ludo](docs/ludo.png) | ![Super Farmer](docs/superfarmer.png) |
+| 2 players, local or online | 2–4 players, local, online or bots | 2 players, local, online or computer |
 
-## Technical Highlights
+## Features
 
-- **Serverless Real-Time Multiplayer:** All three games sync live rooms over public WebSocket MQTT brokers (`broker.emqx.io` with automatic failover to `broker.hivemq.com`) using shareable `?room=CODE` invite links.
-- **Zero Dependencies / Build Step:** Pure static frontend with procedural Web Audio API sound effects, scalable SVG graphics, and responsive dark UI.
-- **Static Hosting Ready:** Includes `netlify.toml` with security headers (CSP, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`).
+- Online rooms with a code and an invite link, no account needed.
+- Computer opponents in Ludo and Super Farmer.
+- In online Ludo, a bot takes over when a guest leaves.
+- Works on phones and desktop, with sound effects generated in the browser.
 
-## Run Locally
+## Quick start
 
-Open `index.html` in any modern browser, or serve the folder locally:
+There is nothing to install or build.
 
 ```bash
-python -m http.server 8000
+git clone https://github.com/kkamilll/Games.git
 ```
 
-## Project Structure
+Open `index.html` in a browser.
+
+## How online play works
+
+Players in a room exchange messages over a public MQTT broker (WebSocket), with a second broker as a backup. In Ludo the host's browser rolls the dice and checks every move. Incoming messages are validated before they change the game.
+
+The brokers are public and messages are not encrypted, so this suits casual games between friends.
+
+## Development
+
+```bash
+npm test    # Node.js 22 or newer, no dependencies
+```
 
 ```text
-Games/
-├── index.html       # Arcade landing page
-├── style.css        # Landing page styling
-├── netlify.toml     # Static deploy config and security headers
-├── LICENSE          # MIT License
-├── README.md
-├── hangman/         # Hangman game
-├── ludo/            # Ludo game
-└── superfarmer/     # Super Farmer game
+hangman/       logic.js: rules, script.js: interface
+ludo/          src/game.js: rules and bot, src/app.js: interface
+superfarmer/   logic.js: rules and computer player, script.js: interface
+shared/        online rooms, sound and confetti
+tests/         rules and networking tests (node:test)
 ```
 
-## Author & License
+## Author and license
 
-Created by [Kamil](https://github.com/kkamilll). Licensed under the [MIT License](LICENSE).
+Created by [Kamil](https://github.com/kkamilll). Released under the [MIT License](LICENSE).

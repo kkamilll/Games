@@ -2,6 +2,10 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src wss://broker.emqx.io:8084 wss://broker.hivemq.com:8884; img-src 'self' data:; worker-src blob:; object-src 'none'; base-uri 'self'"
+    />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="referrer" content="no-referrer" />
     <meta
@@ -39,10 +43,7 @@
     <!-- ===== START / LOBBY MODAL ===== -->
     <div id="lobby-overlay" class="modal-overlay" role="dialog" aria-modal="true">
       <div class="modal-card lobby-card">
-        <a
-          href="../"
-          style="align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; font-size: 0.8rem; font-weight: 600; color: #94a3b8; text-decoration: none; padding: 6px 12px; border-radius: 999px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); margin-bottom: 4px;"
-        >← All Games</a>
+        <a class="back-link" href="../index.html">← All Games</a>
         <div class="modal-header">
           <div class="app-icon">⚡</div>
           <h1 id="modal-title">HANGMAN</h1>
@@ -147,7 +148,7 @@
                 id="join-code-input"
                 class="modal-input code-input"
                 placeholder="e.g. A7K2P"
-                maxlength="5"
+                maxlength="6"
                 autocomplete="off"
                 spellcheck="false"
               />
@@ -248,9 +249,9 @@
             </button>
 
             <!-- Mistake Indicator -->
-            <div class="mistake-pill" id="stat-bledow" title="Mistakes">
+            <div class="mistake-pill" id="mistake-stat" title="Mistakes">
               <span class="mistake-icon">💀</span>
-              <span class="mistake-current" id="licznik-bledow">0</span>
+              <span class="mistake-current" id="mistake-count">0</span>
               <span class="mistake-max">/9</span>
             </div>
 
@@ -282,7 +283,7 @@
 
         <!-- Disconnect Banner (Online) -->
         <div id="disconnect-banner" class="disconnect-banner hidden" role="alert">
-          <span>⚠️ Opponent disconnected from the room.</span>
+          <span id="disconnect-text">⚠️ Opponent disconnected from the room.</span>
           <button type="button" class="btn-mini" onclick="exitToLobby()">EXIT</button>
         </div>
 
@@ -316,13 +317,13 @@
 
             <div class="input-section">
               <div class="field-group">
-                <label class="field-label" for="kategoria-input">
+                <label class="field-label" for="category-input">
                   CATEGORY <span class="optional-tag">(optional)</span>
                 </label>
                 <div class="input-wrapper">
                   <input
                     type="text"
-                    id="kategoria-input"
+                    id="category-input"
                     class="modal-input"
                     placeholder="e.g. Movies, Animals, Countries..."
                     maxlength="32"
@@ -334,11 +335,11 @@
               </div>
 
               <div class="field-group">
-                <label class="field-label" for="haslo-input">SECRET WORD</label>
+                <label class="field-label" for="word-input">SECRET WORD</label>
                 <div class="input-wrapper">
                   <input
                     type="text"
-                    id="haslo-input"
+                    id="word-input"
                     class="modal-input"
                     placeholder="Enter secret word (A–Z)..."
                     maxlength="32"
@@ -390,7 +391,7 @@
             <div id="hint-status" class="hint-toast"></div>
 
             <!-- Gallows Illustration Area -->
-            <div id="szubienica-box" class="illustration-box">
+            <div id="gallows-box" class="illustration-box">
               <svg
                 id="hangman-svg"
                 viewBox="0 0 240 220"
@@ -456,10 +457,10 @@
             </div>
 
             <!-- Word Tiles Container -->
-            <div id="rozw" class="word-board" aria-live="polite"></div>
+            <div id="word-board" class="word-board" aria-live="polite"></div>
 
             <!-- Virtual Keyboard / Round Result -->
-            <div id="klawiatura" class="keyboard-grid" role="group" aria-label="Keyboard"></div>
+            <div id="keyboard" class="keyboard-grid" role="group" aria-label="Keyboard"></div>
           </div>
         </div>
       </div>
@@ -483,6 +484,9 @@
       integrity="sha384-u4uqeACkFcoKl57rBQJHVGDd1pqhW4w8X3WjTu1ZksPdxoLqdt34jpoNkJisE25W"
       crossorigin="anonymous"
     ></script>
+    <script src="../shared/room.js"></script>
+    <script src="../shared/effects.js"></script>
+    <script src="logic.js"></script>
     <script src="script.js"></script>
   </body>
 </html>
