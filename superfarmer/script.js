@@ -9,10 +9,6 @@
 const sound = new SoundPlayer('farmer_sound_muted');
 
 const SOUNDS = {
-  click: [{ freq: 800, length: 0.04, wave: 'sine', volume: 0.05 }],
-  roll: arpeggio([150, 210, 165, 195, 180], 0.09, { length: 0.06, volume: 0.12 }),
-  gain: arpeggio([523.25, 659.25, 783.99, 1046.5], 0.07, { length: 0.24, wave: 'sine', volume: 0.14 }),
-  trade: arpeggio([987.77, 1318.51], 0.08, { length: 0.18, volume: 0.16 }),
   wolf: [{ freq: [220, 65], length: 0.6, wave: 'sawtooth', volume: 0.18 }],
   fox: [{ freq: [400, 700, 300], length: 0.35, volume: 0.16 }],
   victory: [
@@ -29,7 +25,7 @@ function playSound(name) {
 
 const confetti = new Confetti(
   document.getElementById('confettiCanvas'),
-  ['#facc15', '#22c55e', '#3b82f6', '#ef4444', '#a855f7', '#f97316']
+  ['#3a8a3f', '#e8b820', '#c8352b', '#2f62b5']
 );
 
 // =============================================================================
@@ -90,12 +86,12 @@ function setOnlineStatus(msg, type = '') {
   if (!msg) {
     el.style.display = 'none';
     el.textContent = '';
-    el.className = 'online-status';
+    el.className = 'status';
     return;
   }
   el.style.display = 'block';
   el.textContent = msg;
-  el.className = `online-status ${type}`.trim();
+  el.className = `status ${type}`.trim();
 }
 
 function sendNet(payload) {
@@ -135,15 +131,14 @@ function cleanupOnlineSession(notifyPeer = true) {
   const tabs = document.getElementById('onlineTabs');
   const joinBtn = document.getElementById('btnJoinRoom');
   if (waitBox) waitBox.style.display = 'none';
-  if (createBtn) { createBtn.style.display = 'block'; createBtn.disabled = false; createBtn.textContent = '🌐 CREATE ROOM'; }
+  if (createBtn) { createBtn.style.display = 'block'; createBtn.disabled = false; createBtn.textContent = 'Create room'; }
   if (tabs) tabs.style.display = 'grid';
-  if (joinBtn) { joinBtn.disabled = false; joinBtn.textContent = '🚀 JOIN ROOM'; }
+  if (joinBtn) { joinBtn.disabled = false; joinBtn.textContent = 'Join room'; }
   setOnlineStatus('');
 }
 
 function selectOnlineTab(tab) {
   selectedOnlineTab = tab;
-  playSound('click');
   if (net.client) cleanupOnlineSession(false);
 
   document.getElementById('tabCreate').classList.toggle('active', tab === 'create');
@@ -154,7 +149,6 @@ function selectOnlineTab(tab) {
 }
 
 function cancelOnlineLobby() {
-  playSound('click');
   cleanupOnlineSession(false);
 }
 
@@ -167,12 +161,11 @@ function openConnection(brokerIdx, onReady, onFail) {
     onReady,
     onFail,
     onMessage: handleNetMessage,
-    onConnectionLost: () => handlePeerDisconnect('⚠️ Connection lost.'),
+    onConnectionLost: () => handlePeerDisconnect('Connection lost.'),
   });
 }
 
 function createOnlineRoom(brokerIdx = 0) {
-  if (brokerIdx === 0) playSound('click');
 
   cleanupOnlineSession(false);
   if (!isOnlineAvailable()) {
@@ -191,7 +184,7 @@ function createOnlineRoom(brokerIdx = 0) {
 
   const createBtn = document.getElementById('btnCreateRoom');
   createBtn.disabled = true;
-  createBtn.textContent = '⏳ Creating room...';
+  createBtn.textContent = 'Creating room...';
   setOnlineStatus('Connecting to game server...');
 
   openConnection(
@@ -215,7 +208,6 @@ function createOnlineRoom(brokerIdx = 0) {
 }
 
 function joinOnlineRoom() {
-  playSound('click');
 
   if (!isOnlineAvailable()) {
     setOnlineStatus(OFFLINE_MESSAGE, 'error');
@@ -242,7 +234,7 @@ function joinOnlineRoom() {
 
   const joinBtn = document.getElementById('btnJoinRoom');
   joinBtn.disabled = true;
-  joinBtn.textContent = '⏳ Joining...';
+  joinBtn.textContent = 'Joining...';
   setOnlineStatus(`Connecting to room ${rawCode}...`);
 
   net.joinTimeout = setTimeout(() => {
@@ -288,7 +280,7 @@ function handlePeerDisconnect(reasonText) {
 
   const pill = document.getElementById('onlineRoomPill');
   if (pill) {
-    pill.textContent = '🔴 Disconnected';
+    pill.textContent = 'Disconnected';
     pill.classList.add('disconnected');
   }
   const banner = document.getElementById('disconnectBanner');
@@ -419,7 +411,7 @@ function handleNetMessage(msg) {
     case 'LEAVE': {
       if (!net.inMatch) return;
       if (net.peerSenderId && msg.senderId !== net.peerSenderId) return;
-      handlePeerDisconnect('⚠️ Opponent left the game.');
+      handlePeerDisconnect('Opponent left the game.');
       break;
     }
   }
@@ -452,7 +444,7 @@ function startOnlineMatch(name1, name2, startingPlayer = 0) {
 
   const pill = document.getElementById('onlineRoomPill');
   if (pill) {
-    pill.textContent = `🟢 Online · ${net.roomCode}`;
+    pill.textContent = `Room ${net.roomCode}`;
     pill.classList.remove('disconnected');
     pill.style.display = 'inline-flex';
   }
@@ -462,7 +454,7 @@ function startOnlineMatch(name1, name2, startingPlayer = 0) {
   document.getElementById('p2Avatar').textContent = '🧑‍🌾';
 
   document.getElementById('diceResult').textContent = isMyTurn()
-    ? 'Your turn — roll the dice!'
+    ? 'Your turn'
     : `Waiting for ${state.names[state.currentPlayer]} to roll...`;
   document.getElementById('diceSubText').textContent = '';
   document.getElementById('die1').querySelector('.die-face').textContent = '🎲';
@@ -471,7 +463,7 @@ function startOnlineMatch(name1, name2, startingPlayer = 0) {
   document.getElementById('toggleAllTradesBtn').textContent = 'Show all rates ▾';
 
   renderAll();
-  log(`🌐 Online match started (Room ${net.roomCode}) — ${playerTag(startingPlayer)} goes first`, 'info');
+  log(`Online match started (Room ${net.roomCode}) — ${playerTag(startingPlayer)} goes first`, 'info');
 }
 
 function copyTextToClipboard(text, successMsg) {
@@ -503,13 +495,11 @@ function fallbackCopy(text, successMsg) {
 }
 
 function copyRoomCode() {
-  playSound('click');
   if (!net.roomCode) return;
   copyTextToClipboard(net.roomCode, `Room code "${net.roomCode}" copied!`);
 }
 
 function copyInviteLink() {
-  playSound('click');
   if (!net.roomCode) return;
   const baseUrl = window.location.origin && window.location.origin !== 'null'
     ? `${window.location.origin}${window.location.pathname}`
@@ -527,16 +517,13 @@ function selectMode(mode) {
     cleanupOnlineSession(false);
   }
   selectedMode = mode;
-  playSound('click');
-  document.getElementById('mode2p').classList.toggle('selected', mode === '2p');
-  document.getElementById('modeOnline').classList.toggle('selected', mode === 'online');
-  document.getElementById('modeAI').classList.toggle('selected', mode === 'ai');
+  document.getElementById('mode2p').classList.toggle('active', mode === '2p');
+  document.getElementById('modeOnline').classList.toggle('active', mode === 'online');
+  document.getElementById('modeAI').classList.toggle('active', mode === 'ai');
 
   const p1Label = document.getElementById('player1NameLabel');
   if (p1Label) {
-    p1Label.innerHTML = mode === 'online'
-      ? '<span class="label-dot p1-dot"></span> Your Name'
-      : '<span class="label-dot p1-dot"></span> Player 1';
+    p1Label.textContent = mode === 'online' ? 'Your name' : 'Player 1';
   }
   document.getElementById('player2NameWrap').style.display = mode === '2p' ? 'flex' : 'none';
   document.getElementById('onlinePanel').style.display = mode === 'online' ? 'flex' : 'none';
@@ -544,7 +531,6 @@ function selectMode(mode) {
 }
 
 function startGame() {
-  playSound('click');
 
   const name1 = document.getElementById('player1Name').value.trim() || 'Player 1';
   const name2 = selectedMode === 'ai' ? 'Computer' : (document.getElementById('player2Name').value.trim() || 'Player 2');
@@ -571,7 +557,7 @@ function startGame() {
   document.getElementById('p2Label').textContent = name2;
   document.getElementById('p2Avatar').textContent = selectedMode === 'ai' ? '🤖' : '🧑‍🌾';
 
-  document.getElementById('diceResult').textContent = `${name1}, roll the dice!`;
+  document.getElementById('diceResult').textContent = `${name1}, your turn`;
   document.getElementById('diceSubText').textContent = '';
   document.getElementById('die1').querySelector('.die-face').textContent = '🎲';
   document.getElementById('die2').querySelector('.die-face').textContent = '🎲';
@@ -579,18 +565,16 @@ function startGame() {
   document.getElementById('toggleAllTradesBtn').textContent = 'Show all rates ▾';
 
   renderAll();
-  log(`🌾 Game started — ${playerTag(0)} goes first`, 'info');
+  log(`Game started — ${playerTag(0)} goes first`, 'info');
 }
 
 function toggleSound() {
   const isMuted = sound.toggle();
   const icon = document.getElementById('soundIcon');
   if (icon) icon.textContent = isMuted ? '🔇' : '🔊';
-  if (!isMuted) playSound('click');
 }
 
 function toggleBank() {
-  playSound('click');
   const strip = document.getElementById('bankStrip');
   const btn = document.getElementById('bankToggleBtn');
   const open = strip.style.display === 'none';
@@ -607,7 +591,6 @@ function toggleHistory() {
 }
 
 function toggleShowAllTrades() {
-  playSound('click');
   state.showAllTrades = !state.showAllTrades;
   document.getElementById('toggleAllTradesBtn').textContent =
     state.showAllTrades ? 'Available only ▴' : 'Show all rates ▾';
@@ -649,7 +632,7 @@ function renderFarm(playerIdx) {
     const owned = count > 0;
     el.innerHTML += `
       <div class="species-slot ${owned ? 'owned' : ''}" id="slot-p${pNum}-${k}" title="${a.name}">
-        <span class="species-check" id="p${pNum}-check-${k}">✅</span>
+        <span class="species-check" id="p${pNum}-check-${k}">✓</span>
         <span class="species-emoji">${a.emoji}</span>
         <span class="species-count" id="p${pNum}-${k}">${count}</span>
       </div>`;
@@ -705,48 +688,31 @@ function updateTurnUI() {
   const isOnline = state.mode === 'online';
   const canAct = isMyTurn();
 
-  const gameScreen = document.getElementById('gameScreen');
-  gameScreen.classList.toggle('turn-p1', p === 0);
-  gameScreen.classList.toggle('turn-p2', p === 1);
-
-  if (isOnline) {
-    document.getElementById('turnBadgeText').textContent = canAct ? 'Your Turn' : `${name}'s Turn`;
-  } else {
-    document.getElementById('turnBadgeText').textContent = isAI ? `🤖 ${name}'s Turn` : `${name}'s Turn`;
-  }
-
   document.getElementById('p1Card').classList.toggle('active', p === 0);
   document.getElementById('p2Card').classList.toggle('active', p === 1);
 
-  document.getElementById('p1TurnTag').textContent = p === 0 ? 'TURN' : 'WAIT';
-  document.getElementById('p2TurnTag').textContent = p === 1 ? (isAI ? 'AI' : 'TURN') : 'WAIT';
+  document.getElementById('p1TurnTag').textContent = p === 0 ? 'Turn' : 'Waiting';
+  document.getElementById('p2TurnTag').textContent = p === 1 ? 'Turn' : 'Waiting';
 
   document.getElementById('marketOwnerPill').textContent = name;
   document.getElementById('exchangeSection').classList.toggle('locked', !canAct || state.rolling || state.gameOver);
 
-  // Single primary action button — impossible to click the wrong one!
   const btn = document.getElementById('primaryActionBtn');
-  btn.classList.remove('mode-roll', 'mode-end', 'mode-ai');
 
   if (isOnline && !net.connected) {
-    btn.classList.add('mode-ai');
-    btn.textContent = '🔴 Opponent Disconnected';
+    btn.textContent = 'Opponent Disconnected';
     btn.disabled = true;
   } else if (isAI) {
-    btn.classList.add('mode-ai');
-    btn.textContent = '🤖 AI is playing...';
+    btn.textContent = 'Computer is playing...';
     btn.disabled = true;
   } else if (isOnline && !canAct) {
-    btn.classList.add('mode-ai');
-    btn.textContent = state.rolling ? `🎲 ${name} is rolling...` : `⏳ Waiting for ${name}...`;
+    btn.textContent = state.rolling ? `${name} is rolling...` : `Waiting for ${name}...`;
     btn.disabled = true;
   } else if (state.phase === 'BEFORE_ROLL') {
-    btn.classList.add('mode-roll');
-    btn.textContent = state.rolling ? '🎲 Rolling...' : '🎲 ROLL DICE';
+    btn.textContent = state.rolling ? 'Rolling...' : 'Roll dice';
     btn.disabled = state.rolling || state.gameOver;
   } else {
-    btn.classList.add('mode-end');
-    btn.textContent = '➡️ END TURN';
+    btn.textContent = 'End turn';
     btn.disabled = state.rolling || state.gameOver;
   }
 }
@@ -824,7 +790,6 @@ function handlePrimaryAction() {
     }
     executeThrow(state.currentPlayer, r1, r2);
   } else {
-    playSound('click');
     advanceTurn(false);
   }
 }
@@ -856,7 +821,6 @@ function executeThrow(playerIdx, forcedR1 = null, forcedR2 = null) {
   clearPendingRoll();
   const myMatchId = state.matchId;
   state.rolling = true;
-  playSound('roll');
   updateTurnUI();
 
   const die1El = document.getElementById('die1');
@@ -919,9 +883,8 @@ function processRoll(playerIdx, r1, r2) {
   });
 
   if (gainedList.length > 0) {
-    playSound('gain');
     resultEl.textContent = `Gained ${gainedList.join('  ')}`;
-    subEl.textContent = isMyTurn() ? 'Trade below or click End Turn' : `${state.names[playerIdx]} is deciding...`;
+    subEl.textContent = isMyTurn() ? '' : `${state.names[playerIdx]} is deciding...`;
     log(`${playerTag(playerIdx)} rolled ${getAnimalEmoji(r1)}${getAnimalEmoji(r2)} ➔ <strong>${gainedList.join(', ')}</strong>`, 'good');
   } else if (bankEmpty) {
     resultEl.textContent = 'Bank out of stock';
@@ -942,7 +905,7 @@ function handleWolf(playerIdx) {
   if (blocked) {
     showFloatingDelta(`slot-p${pNum}-bigDog`, '-1 🐩', false);
     log(`${playerTag(playerIdx)} 🐺 Wolf blocked by Big Dog 🐩!`, 'good');
-    return '🛡️ Big Dog stopped the Wolf!';
+    return 'Big Dog stopped the Wolf!';
   }
 
   const lostList = Object.entries(lost).map(([animal, count]) => {
@@ -961,7 +924,7 @@ function handleFox(playerIdx) {
   if (blocked) {
     showFloatingDelta(`slot-p${pNum}-smallDog`, '-1 🐕', false);
     log(`${playerTag(playerIdx)} 🦊 Fox blocked by Small Dog 🐕!`, 'good');
-    return '🛡️ Small Dog stopped the Fox!';
+    return 'Small Dog stopped the Fox!';
   }
 
   if (lost > 0) showFloatingDelta(`slot-p${pNum}-rabbit`, `-${lost} 🐰`, false);
@@ -995,10 +958,10 @@ function advanceTurn(fromRemote = false, stateSync = null) {
   const isAI = state.mode === 'ai' && state.currentPlayer === 1;
   if (state.mode === 'online') {
     document.getElementById('diceResult').textContent = isMyTurn()
-      ? 'Your turn — roll the dice!'
+      ? 'Your turn'
       : `Waiting for ${nextName} to roll...`;
   } else {
-    document.getElementById('diceResult').textContent = isAI ? `${nextName} is rolling...` : `${nextName}, roll the dice!`;
+    document.getElementById('diceResult').textContent = isAI ? `${nextName} is rolling...` : `${nextName}, your turn`;
   }
   document.getElementById('diceSubText').textContent = '';
 
@@ -1026,7 +989,7 @@ function setupExchangeUI() {
     : enriched.filter(t => t.isAffordable);
 
   if (list.length === 0) {
-    container.innerHTML = `<span class="trade-empty">No trades available right now — roll the dice to collect animals.</span>`;
+    container.innerHTML = `<span class="trade-empty">No trades available</span>`;
     return;
   }
 
@@ -1058,7 +1021,6 @@ function executeExchange(trade, fromRemote = false) {
     sendNet({ type: 'TRADE', fa, ta });
   }
 
-  playSound('trade');
   showFloatingDelta(`slot-p${pNum}-${fa}`, `-${fc} ${ANIMALS[fa].emoji}`, false);
   showFloatingDelta(`slot-p${pNum}-${ta}`, `+${tc} ${ANIMALS[ta].emoji}`, true);
 
@@ -1103,7 +1065,6 @@ function smartAIExchange(playerIdx) {
   const trades = runAITrades(state.farms[playerIdx], state.herd);
   if (trades.length === 0) return;
   trades.forEach(trade => logTrade(playerIdx, trade));
-  playSound('trade');
   updateCounts();
   checkWin(playerIdx);
 }
@@ -1128,25 +1089,24 @@ function showWinner(name) {
   const primaryBtn = document.getElementById('winnerPrimaryBtn');
   const menuBtn = document.getElementById('winnerMenuBtn');
   if (state.mode === 'online' && net.connected) {
-    primaryBtn.textContent = '🔄 Rematch';
+    primaryBtn.textContent = 'Play again';
     primaryBtn.disabled = false;
-    menuBtn.textContent = '🏠 Leave Room';
+    menuBtn.textContent = 'Exit';
     menuBtn.style.display = 'inline-block';
   } else {
-    primaryBtn.textContent = '🔄 Play Again';
+    primaryBtn.textContent = 'Play again';
     primaryBtn.disabled = false;
-    menuBtn.textContent = '🏠 Main Menu';
+    menuBtn.textContent = 'Exit';
     menuBtn.style.display = 'inline-block';
   }
 
   document.getElementById('winnerScreen').style.display = 'flex';
   updateTurnUI();
   confetti.start();
-  log(`🏆 <strong>${escapeHtml(name)}</strong> won the game!`, 'good');
+  log(`<strong>${escapeHtml(name)}</strong> won the game!`, 'good');
 }
 
 function handleWinnerPlayAgain() {
-  playSound('click');
   confetti.stop();
   if (state.mode === 'online' && net.connected) {
     if (net.isHost) {
@@ -1162,7 +1122,7 @@ function handleWinnerPlayAgain() {
     } else {
       const primaryBtn = document.getElementById('winnerPrimaryBtn');
       primaryBtn.disabled = true;
-      primaryBtn.textContent = '⏳ Starting rematch...';
+      primaryBtn.textContent = 'Starting rematch...';
       sendNet({ type: 'REMATCH_REQUEST' });
     }
   } else {
@@ -1188,7 +1148,6 @@ function restartToStartScreen() {
 }
 
 function toggleRules() {
-  playSound('click');
   const m = document.getElementById('rulesModal');
   m.style.display = m.style.display === 'flex' ? 'none' : 'flex';
 }
@@ -1199,15 +1158,11 @@ function closeRulesOnBg(e) {
 
 let pendingConfirmAction = 'exit';
 
-function openConfirmModal(action, icon, title, text, confirmLabel, isRestartStyle = false) {
+function openConfirmModal(action, title, text, confirmLabel) {
   pendingConfirmAction = action;
-  playSound('click');
-  document.getElementById('confirmModalIcon').textContent = icon;
   document.getElementById('confirmModalTitle').textContent = title;
   document.getElementById('confirmModalText').textContent = text;
-  const btn = document.getElementById('confirmModalBtn');
-  btn.textContent = confirmLabel;
-  btn.classList.toggle('restart-style', isRestartStyle);
+  document.getElementById('confirmModalBtn').textContent = confirmLabel;
   document.getElementById('confirmResetModal').style.display = 'flex';
 }
 
@@ -1217,20 +1172,19 @@ function promptRestartMatch() {
     return;
   }
   const desc = state.mode === 'online'
-    ? 'This will reset the match for both players in the room.'
-    : 'Reset all farms and start fresh with the same players.';
-  openConfirmModal('restart', '🔄', 'Restart match?', desc, 'Restart', true);
+    ? 'The game will restart for both players.'
+    : 'Progress will be lost.';
+  openConfirmModal('restart', 'Restart game?', desc, 'Restart');
 }
 
 function promptExitGame() {
   const desc = state.mode === 'online'
-    ? 'You will leave the online room and return to the main menu.'
-    : 'Current game progress will be lost.';
-  openConfirmModal('exit', '🚪', 'Exit to menu?', desc, 'Exit Game', false);
+    ? 'You will leave the room.'
+    : 'Progress will be lost.';
+  openConfirmModal('exit', 'Exit game?', desc, 'Exit');
 }
 
 function closeResetModal() {
-  playSound('click');
   document.getElementById('confirmResetModal').style.display = 'none';
 }
 
@@ -1267,7 +1221,7 @@ function restartCurrentMatch() {
       });
     } else {
       sendNet({ type: 'REMATCH_REQUEST' });
-      log('🔄 Requested a match restart...', 'info');
+      log('Requested a match restart...', 'info');
     }
     return;
   }
@@ -1287,7 +1241,7 @@ function restartCurrentMatch() {
   };
 
   document.getElementById('winnerScreen').style.display = 'none';
-  document.getElementById('diceResult').textContent = `${state.names[0]}, roll the dice!`;
+  document.getElementById('diceResult').textContent = `${state.names[0]}, your turn`;
   document.getElementById('diceSubText').textContent = '';
   document.getElementById('die1').querySelector('.die-face').textContent = '🎲';
   document.getElementById('die2').querySelector('.die-face').textContent = '🎲';
@@ -1295,11 +1249,10 @@ function restartCurrentMatch() {
   document.getElementById('toggleAllTradesBtn').textContent = 'Show all rates ▾';
 
   renderAll();
-  log(`🔄 Match restarted — ${playerTag(0)} goes first`, 'info');
+  log(`Match restarted — ${playerTag(0)} goes first`, 'info');
 }
 
 function toggleFullscreen() {
-  playSound('click');
   if (!document.fullscreenElement) {
     document.documentElement.requestFullscreen?.().catch(() => {});
   } else {

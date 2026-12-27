@@ -13,8 +13,7 @@ class SoundPlayer {
     }
   }
 
-  /** Browsers only allow audio after a user gesture, so call this from click handlers. */
-  unlock() {
+  getContext() {
     if (this.muted) return null;
     const AudioContextClass = window.AudioContext || window.webkitAudioContext;
     if (!this.ctx && AudioContextClass) this.ctx = new AudioContextClass();
@@ -35,7 +34,7 @@ class SoundPlayer {
    * freq is a number, or an array of pitches to slide through.
    */
   play(tones) {
-    const ctx = this.unlock();
+    const ctx = this.getContext();
     if (!ctx) return;
     for (const { freq, at = 0, length = 0.2, wave = 'triangle', volume = 0.1 } of tones) {
       const start = ctx.currentTime + at;

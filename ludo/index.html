@@ -5,7 +5,7 @@
   <meta charset="UTF-8">
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src wss://broker.emqx.io:8084 wss://broker.hivemq.com:8884; img-src 'self' data:; worker-src blob:; object-src 'none'; base-uri 'self'"
+      content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; connect-src wss://broker.emqx.io:8084 wss://broker.hivemq.com:8884; img-src 'self' data:; worker-src blob:; object-src 'none'; base-uri 'self'"
     />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="referrer" content="no-referrer">
@@ -13,46 +13,27 @@
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎲</text></svg>">
   <title>Ludo</title>
 
-  <!-- Google Fonts -->
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
-
   <!-- CSS Stylesheet -->
+  <link rel="stylesheet" href="../shared/base.css">
   <link rel="stylesheet" href="styles.css">
 </head>
 
 <body>
-  <!-- Confetti Celebration Canvas -->
-  <canvas id="confetti-canvas" class="confetti-canvas" aria-hidden="true"></canvas>
+  <canvas id="confetti-canvas" class="confetti" aria-hidden="true"></canvas>
 
-  <div class="app-container">
-    <!-- Setup Dashboard -->
-    <main id="setup-screen" class="setup-panel">
-      <a class="back-link" href="../index.html">← All Games</a>
-      <div class="brand">
-        <div class="brand-emblem" aria-hidden="true">
-          <span class="emblem-dot dot-red"></span>
-          <span class="emblem-dot dot-blue"></span>
-          <span class="emblem-dot dot-yellow"></span>
-          <span class="emblem-dot dot-green"></span>
-        </div>
-        <h1>Ludo</h1>
-        <p class="brand-subtitle">Classic Board Game · Local &amp; Online</p>
-      </div>
+  <!-- Start screen -->
+  <div id="setup-screen" class="start-screen">
+    <div class="start-card wide">
+      <a class="back-link" href="../index.html">← All games</a>
+      <h1>Ludo</h1>
 
-      <!-- Mode Switcher -->
-      <div class="mode-tabs" role="tablist">
-        <button type="button" id="tab-local" class="mode-tab active" data-mode="local" role="tab" aria-selected="true">
-          👥 Local Game
-        </button>
-        <button type="button" id="tab-online" class="mode-tab" data-mode="online" role="tab" aria-selected="false">
-          🌐 Online Room
-        </button>
+      <div class="tabs" role="tablist">
+        <button type="button" id="tab-local" class="active" role="tab" aria-selected="true">One device</button>
+        <button type="button" id="tab-online" role="tab" aria-selected="false">Online</button>
       </div>
 
       <!-- Local Setup View -->
-      <section id="local-setup-view">
+      <section id="local-setup-view" class="stack">
         <div class="player-selectors">
           <!-- Player Red (Top-Left) -->
           <div class="selector-card card-red" data-color="red">
@@ -111,94 +92,72 @@
           </div>
         </div>
 
-        <div class="setup-footer">
-          <button type="button" id="setup-rules-btn" class="btn btn-ghost">📜 Rules</button>
-          <button type="button" id="start-game-btn" class="btn btn-primary btn-lg">🎲 Start Game</button>
-        </div>
+        <button type="button" id="start-game-btn" class="btn-primary">Start game</button>
       </section>
 
       <!-- Online Setup View -->
       <section id="online-setup-view" class="hidden">
-        <!-- Entry: Create or Join -->
-        <div id="online-entry" class="online-entry">
-          <div class="online-field">
-            <label for="online-player-name" class="online-label">Your Name</label>
-            <input type="text" id="online-player-name" class="player-name-input" value="Player" maxlength="12" placeholder="Enter your name">
-          </div>
-
-          <div class="online-actions">
-            <button type="button" id="create-room-btn" class="btn btn-primary btn-full btn-lg">🌐 Create Room</button>
-
-            <div class="online-divider"><span>or join with code</span></div>
-
-            <div class="join-row">
-              <input type="text" id="join-room-code" class="player-name-input code-input" maxlength="7" placeholder="ROOM CODE" autocomplete="off">
-              <button type="button" id="join-room-btn" class="btn btn-secondary">Join</button>
+        <div id="online-entry" class="stack">
+            <div class="field">
+              <label for="online-player-name">Your name</label>
+              <input type="text" id="online-player-name" placeholder="Player" maxlength="12" autocomplete="off" spellcheck="false" />
             </div>
-          </div>
 
-          <div id="online-status-msg" class="online-status-msg hidden" aria-live="polite"></div>
+            <div class="tabs">
+              <button type="button" id="tab-create" class="active">Create room</button>
+              <button type="button" id="tab-join">Join room</button>
+            </div>
+
+            <button type="button" id="create-room-btn" class="btn-primary">Create room</button>
+
+            <div id="join-view" class="stack hidden">
+              <div class="field">
+              <label for="join-room-code">Room code</label>
+              <input type="text" id="join-room-code" class="code-input" placeholder="A7K2PX" maxlength="7" autocomplete="off" spellcheck="false" />
+            </div>
+              <button type="button" id="join-room-btn" class="btn-primary">Join room</button>
+            </div>
+
+            <div id="online-status-msg" class="status hidden" aria-live="polite"></div>
         </div>
 
-        <!-- Lobby: Room Active -->
-        <div id="online-lobby" class="online-lobby hidden">
-          <div class="room-banner">
-            <div class="room-code-box">
-              <span class="room-code-label">Room Code</span>
-              <span id="lobby-room-code" class="room-code-value">------</span>
+        <div id="online-lobby" class="stack hidden">
+          <div class="room-box">
+            <span class="muted">Room code</span>
+            <span id="lobby-room-code" class="room-code">------</span>
+            <div class="button-row">
+              <button type="button" id="copy-code-btn">Copy code</button>
+              <button type="button" id="copy-link-btn">Copy link</button>
             </div>
-            <div class="room-share-btns">
-              <button type="button" id="copy-code-btn" class="btn btn-secondary btn-sm">📋 Copy Code</button>
-              <button type="button" id="copy-link-btn" class="btn btn-secondary btn-sm">🔗 Copy Link</button>
-            </div>
+            <span id="lobby-connection-status" class="muted">Waiting for the other players...</span>
           </div>
-
-          <div id="lobby-connection-status" class="lobby-status-line">Waiting for players...</div>
 
           <div id="lobby-slots" class="lobby-slots"></div>
 
-          <div class="lobby-footer">
-            <button type="button" id="leave-room-btn" class="btn btn-ghost">Leave</button>
-            <button type="button" id="start-online-btn" class="btn btn-primary hidden">🎲 Start Game</button>
-            <span id="guest-waiting-note" class="guest-waiting-note hidden">Waiting for host to start...</span>
+          <div class="button-row">
+            <button type="button" id="leave-room-btn">Leave</button>
+            <button type="button" id="start-online-btn" class="btn-primary hidden">Start game</button>
+            <span id="guest-waiting-note" class="muted hidden">Waiting for the host...</span>
           </div>
         </div>
       </section>
-    </main>
+    </div>
+  </div>
 
     <!-- Main Game Screen -->
     <main id="game-screen" class="game-shell hidden" data-turn="red">
-      <!-- Sleek Top Bar -->
-      <header class="game-topbar">
-        <div class="topbar-brand">
-          <div class="mini-emblem" aria-hidden="true">
-            <span class="emblem-dot dot-red"></span>
-            <span class="emblem-dot dot-blue"></span>
-            <span class="emblem-dot dot-yellow"></span>
-            <span class="emblem-dot dot-green"></span>
-          </div>
-          <span class="topbar-title">LUDO</span>
-          <div id="game-room-badge" class="topbar-room-pill hidden">
-            <span id="game-room-code-text">Room: ------</span>
-            <span class="topbar-sep">·</span>
-            <span id="game-my-color-tag">You: Red</span>
-          </div>
+      <header class="topbar">
+        <div class="topbar-group">
+          <span class="topbar-title">Ludo</span>
+          <span id="game-room-badge" class="muted hidden"><span id="game-room-code-text"></span> · <span id="game-my-color-tag"></span></span>
         </div>
 
-        <!-- Floating Event Toast centered in Top Bar -->
         <div id="event-toast" class="event-toast hidden" aria-live="polite"></div>
 
-        <div class="topbar-actions">
-          <button type="button" id="sound-toggle-btn" class="icon-pill" title="Toggle Sound" aria-label="Toggle Sound">
-            <span id="sound-icon">🔊</span>
-          </button>
-          <button type="button" id="game-rules-btn" class="icon-pill" title="Game Rules" aria-label="Game Rules">
-            <span>📜</span>
-          </button>
-          <button type="button" id="restart-game-btn" class="icon-pill icon-pill-text" title="Menu / Restart">
-            <span>↩</span>
-            <span id="restart-btn-label">Menu</span>
-          </button>
+        <div class="topbar-group">
+          <button type="button" id="game-rules-btn">Rules</button>
+          <button type="button" id="restart-game-btn"><span id="restart-btn-label">Exit</span></button>
+          <button type="button" id="sound-toggle-btn" aria-label="Sound" title="Sound"><span id="sound-icon">🔊</span></button>
         </div>
       </header>
 
@@ -217,13 +176,13 @@
         <!-- Sidebar -->
         <aside class="sidebar-layout">
           <!-- Turn & Dice Stage -->
-          <div class="sidebar-card turn-card">
+          <div class="panel">
             <div class="turn-header">
               <div id="active-player-indicator" class="active-player-indicator">
                 <div class="color-dot"></div>
                 <span id="active-player-name">Player</span>
               </div>
-              <div id="turn-message" class="turn-status-pill">Roll dice</div>
+              <div id="turn-message" class="muted"></div>
             </div>
 
             <div class="dice-stage">
@@ -239,25 +198,24 @@
               </div>
 
               <div class="dice-action-col">
-                <button type="button" id="roll-dice-btn" class="btn btn-primary btn-full">Roll Dice</button>
-                <span class="kbd-hint">or press <kbd>Space</kbd></span>
+                <button type="button" id="roll-dice-btn" class="btn-primary">Roll dice</button>
+                <span class="kbd-hint muted">or press <kbd>Space</kbd></span>
               </div>
             </div>
           </div>
 
           <!-- Scoreboard -->
-          <div class="sidebar-card scoreboard-card">
+          <div class="panel">
             <div class="section-header">
               <span class="section-eyebrow">Players</span>
-              <span class="section-meta">Progress</span>
             </div>
             <div id="scoreboard-list" class="scoreboard-list"></div>
           </div>
 
           <!-- Compact Speed Control -->
-          <div class="sidebar-card speed-card">
+          <div class="panel">
             <div class="speed-header">
-              <span class="section-eyebrow">⚡ Speed</span>
+              <span class="section-eyebrow">Speed</span>
               <div class="speed-pills" id="speed-pills" role="group" aria-label="Game speed">
                 <button type="button" class="speed-pill" data-speed="1">Slow</button>
                 <button type="button" class="speed-pill active" data-speed="2">Normal</button>
@@ -269,33 +227,40 @@
         </aside>
       </div>
     </main>
-  </div>
 
-  <!-- Rules Modal -->
-  <div id="rules-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="rules-title">
-    <div class="modal-content rules-card">
-      <div class="rules-header">
-        <h2 id="rules-title">📜 How to Play Ludo</h2>
-        <button type="button" id="close-rules-x" class="icon-pill" aria-label="Close rules">✕</button>
-      </div>
+  <!-- Rules -->
+  <div id="rules-modal" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="rules-title">
+    <div class="dialog wide">
+      <h2 id="rules-title">Rules</h2>
       <ul class="rules-list">
-        <li><strong>Leave Base:</strong> Roll a <strong>6</strong> to bring a piece onto your colored starting field.</li>
-        <li><strong>3 Rolls in Base:</strong> With no pieces on the outer track, you get up to <strong>3 rolls</strong> per turn to roll a 6.</li>
-        <li><strong>Bonus Roll:</strong> Every <strong>6</strong> grants an extra roll (up to 3 in a row).</li>
-        <li><strong>Captures:</strong> Land on an opponent's piece on the track to send it back to their base. You cannot land on your own piece.</li>
-        <li><strong>Win:</strong> Enter your colored home lane with an exact roll and get all <strong>4 pieces</strong> home first!</li>
+        <li>Roll a <strong>6</strong> to bring a piece onto the board.</li>
+        <li>With no pieces on the board you get up to 3 rolls per turn.</li>
+        <li>Every 6 gives an extra roll, up to 3 in a row.</li>
+        <li>Land on an opponent's piece to send it back to base.</li>
+        <li>You cannot land on your own piece.</li>
+        <li>Bring all 4 pieces home by exact roll to win.</li>
       </ul>
-      <button type="button" id="close-rules-btn" class="btn btn-primary btn-full">Got it</button>
+      <button type="button" id="close-rules-btn" class="btn-primary">Close</button>
     </div>
   </div>
 
-  <!-- Victory Modal -->
-  <div id="victory-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="winner-title">
-    <div class="modal-content victory-card">
-      <div class="victory-crown">🏆</div>
-      <h2 id="winner-title">Victory!</h2>
-      <p id="winner-message">Player won the game!</p>
-      <button type="button" id="victory-restart-btn" class="btn btn-primary btn-lg">Play Again</button>
+  <!-- Confirm dialog -->
+  <div id="confirm-overlay" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+    <div class="dialog">
+      <h2 id="confirm-title"></h2>
+      <div class="button-row">
+        <button type="button" id="confirm-cancel-btn">Cancel</button>
+        <button type="button" id="confirm-ok-btn" class="btn-primary">OK</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Winner -->
+  <div id="victory-modal" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="winner-title">
+    <div class="dialog">
+      <h2 id="winner-title">Game over</h2>
+      <p id="winner-message"></p>
+      <button type="button" id="victory-restart-btn" class="btn-primary">Play again</button>
     </div>
   </div>
 

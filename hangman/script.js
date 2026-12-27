@@ -24,7 +24,7 @@ let match = {
   hintUsed: false
 };
 
-let selectedMode = "online";
+let selectedMode = "local";
 let selectedOnlineTab = "create";
 let pendingConfirmAction = "exit";
 
@@ -68,14 +68,10 @@ const sound = new SoundPlayer("hangman_muted");
 
 const confetti = new Confetti(
   document.getElementById("confetti-canvas"),
-  ["#00F0FF", "#9D4EDD", "#00FF9D", "#FF2A5F", "#FFB800", "#FFFFFF"]
+  ["#2f62b5", "#c8352b", "#3a8a3f", "#e8b820"]
 );
 
 const SOUNDS = {
-  click: [{ freq: [600, 800], length: 0.035, wave: "sine", volume: 0.08 }],
-  correct: arpeggio([523.25, 659.25, 783.99], 0.035, { length: 0.2, volume: 0.09 }),
-  wrong: [{ freq: [150, 100], length: 0.16, wave: "sawtooth", volume: 0.12 }],
-  hint: arpeggio([587.33, 739.99, 880, 1174.66], 0.05, { length: 0.18, wave: "sine" }),
   win: arpeggio([523.25, 659.25, 783.99, 1046.5], 0.1, { length: 0.3, volume: 0.15 }),
   lose: arpeggio([220, 207.65, 196, 185], 0.12, { length: 0.18, wave: "sawtooth" })
 };
@@ -87,7 +83,6 @@ function playSound(name) {
 function toggleSound() {
   sound.toggle();
   updateSoundButton();
-  playSound("click");
 }
 
 function updateSoundButton() {
@@ -102,7 +97,6 @@ function updateSoundButton() {
 // ──────────────────────────────────────────────────────────
 function selectMode(mode) {
   selectedMode = mode;
-  playSound("click");
   if (mode !== "online" && net.client && !net.inMatch) {
     cleanupOnlineSession(false);
   }
@@ -114,7 +108,6 @@ function selectMode(mode) {
 
 function selectOnlineTab(tab) {
   selectedOnlineTab = tab;
-  playSound("click");
   if (net.client && !net.inMatch) {
     cleanupOnlineSession(false);
   }
@@ -131,11 +124,11 @@ function setOnlineStatus(msg, type = "") {
   if (!msg) {
     el.classList.add("hidden");
     el.textContent = "";
-    el.className = "online-status hidden";
+    el.className = "status hidden";
     return;
   }
   el.textContent = msg;
-  el.className = `online-status ${type}`.trim();
+  el.className = `status ${type}`.trim();
 }
 
 // ──────────────────────────────────────────────────────────
@@ -183,12 +176,12 @@ function cleanupOnlineSession(notifyPeer = true) {
   if (createBtn) {
     createBtn.classList.remove("hidden");
     createBtn.disabled = false;
-    createBtn.querySelector("span").textContent = "CREATE ROOM";
+    createBtn.querySelector("span").textContent = "Create room";
   }
   if (subtabs) subtabs.classList.remove("hidden");
   if (joinBtn) {
     joinBtn.disabled = false;
-    joinBtn.querySelector("span").textContent = "JOIN ROOM";
+    joinBtn.querySelector("span").textContent = "Join room";
   }
   setOnlineStatus("");
 }
@@ -203,7 +196,7 @@ function openConnection(brokerIdx, onReady, onFail) {
     onFail,
     onMessage: handleNetMessage,
     onConnectionLost: () => {
-      if (net.inMatch) showDisconnected("⚠️ Connection lost.");
+      if (net.inMatch) showDisconnected("Connection lost.");
     }
   });
 }
@@ -220,7 +213,6 @@ function showDisconnected(text) {
 }
 
 function createOnlineRoom(brokerIdx = 0) {
-  if (brokerIdx === 0) playSound("click");
   cleanupOnlineSession(false);
 
   if (!isOnlineAvailable()) {
@@ -238,7 +230,7 @@ function createOnlineRoom(brokerIdx = 0) {
 
   const createBtn = document.getElementById("btn-create-room");
   createBtn.disabled = true;
-  createBtn.querySelector("span").textContent = "CONNECTING...";
+  createBtn.querySelector("span").textContent = "Connecting...";
   setOnlineStatus("Connecting to online server...");
 
   openConnection(
@@ -264,14 +256,12 @@ function createOnlineRoom(brokerIdx = 0) {
 }
 
 function joinOnlineRoom() {
-  playSound("click");
 
   const codeInput = document.getElementById("join-code-input");
   const code = normalizeRoomCode(codeInput.value);
   const brokerIdx = getRoomBroker(code, ROOM_CODE_LENGTH);
   if (brokerIdx === -1) {
     pulseError(codeInput);
-    playSound("wrong");
     setOnlineStatus("Enter a valid room code.", "error");
     return;
   }
@@ -293,7 +283,7 @@ function joinOnlineRoom() {
 
   const joinBtn = document.getElementById("btn-join-room");
   joinBtn.disabled = true;
-  joinBtn.querySelector("span").textContent = "JOINING...";
+  joinBtn.querySelector("span").textContent = "Joining...";
   setOnlineStatus(`Connecting to room ${code}...`);
 
   openConnection(
@@ -319,7 +309,6 @@ function joinOnlineRoom() {
 }
 
 function cancelOnlineLobby() {
-  playSound("click");
   cleanupOnlineSession(false);
 }
 
@@ -374,7 +363,6 @@ function handleNetMessage(msg) {
       match.hintUsed = true;
       updateHintButton();
       showHintToast(letter);
-      playSound("hint");
     }
     applyGuess(letter, Boolean(msg.isHint));
     return;
@@ -401,7 +389,7 @@ function handleNetMessage(msg) {
   }
 
   if (msg.type === "LEAVE") {
-    showDisconnected("⚠️ Opponent disconnected from the room.");
+    showDisconnected("Opponent disconnected from the room.");
   }
 }
 
@@ -409,30 +397,28 @@ function handleNetMessage(msg) {
 //  Clipboard Helpers (Room Code & Invite Link)
 // ──────────────────────────────────────────────────────────
 function copyRoomCode() {
-  playSound("click");
   if (!net.roomCode) return;
   const btn = document.getElementById("btn-copy-code");
   copyTextToClipboard(net.roomCode).then((ok) => {
     if (ok && btn) {
-      btn.textContent = "COPIED!";
+      btn.textContent = "Copied";
       setTimeout(() => {
-        btn.textContent = "COPY";
+        btn.textContent = "Copy code";
       }, 1800);
     }
   });
 }
 
 function copyInviteLink() {
-  playSound("click");
   if (!net.roomCode) return;
   const baseUrl = window.location.href.split("?")[0].split("#")[0];
   const url = `${baseUrl}?room=${net.roomCode}`;
   const btn = document.getElementById("btn-copy-invite");
   copyTextToClipboard(url).then((ok) => {
     if (ok && btn) {
-      btn.textContent = "✓ INVITE LINK COPIED!";
+      btn.textContent = "Copied";
       setTimeout(() => {
-        btn.textContent = "🔗 COPY INVITE LINK";
+        btn.textContent = "Copy link";
       }, 2000);
     }
   });
@@ -486,18 +472,16 @@ function beginOnlineMatch(names) {
 
   const pill = document.getElementById("online-room-pill");
   if (pill) {
-    pill.textContent = `🌐 ${net.roomCode}`;
+    pill.textContent = `Room ${net.roomCode}`;
     pill.classList.remove("hidden");
   }
 
   document.getElementById("lobby-overlay").classList.add("hidden");
   document.getElementById("game").classList.remove("hidden");
-  playSound("correct");
   enterWordSetupPhase();
 }
 
 function startLocalMatch() {
-  playSound("click");
   cleanupOnlineSession(false);
 
   const p1 = cleanName(document.getElementById("local-p1-input").value, "Player 1");
@@ -539,7 +523,6 @@ function enterWordSetupPhase() {
   document.getElementById("phase-playing").classList.add("hidden");
 
   const setterName = match.names[match.setterIdx];
-  const guesserName = match.names[getGuesserIdx()];
 
   if (isLocalSetter()) {
     match.phase = "SET_WORD";
@@ -547,9 +530,7 @@ function enterWordSetupPhase() {
     document.getElementById("phase-set-word").classList.remove("hidden");
 
     document.getElementById("setter-heading").textContent =
-      match.mode === "local" ? `${setterName.toUpperCase()}: SET WORD` : "YOUR TURN TO SET WORD";
-    document.getElementById("setter-subtext").textContent =
-      `${guesserName} will try to guess your word (don't let them peek!).`;
+      match.mode === "local" ? `${setterName}, set a word` : "Your turn to set a word";
 
     resetWordInputs();
   } else {
@@ -557,9 +538,7 @@ function enterWordSetupPhase() {
     document.getElementById("phase-set-word").classList.add("hidden");
     document.getElementById("phase-waiting-word").classList.remove("hidden");
 
-    document.getElementById("waiting-heading").textContent = `WAITING FOR ${setterName.toUpperCase()}...`;
-    document.getElementById("waiting-subtext").textContent =
-      `${setterName} is choosing a category and secret word for Round ${match.round}.`;
+    document.getElementById("waiting-heading").textContent = `Waiting for ${setterName}...`;
   }
 
   updateScoreboardUI();
@@ -594,12 +573,9 @@ function submitSecretWord() {
 
   if (!word) {
     pulseError(wordInput);
-    playSound("wrong");
     if (wordInput) wordInput.focus();
     return;
   }
-
-  playSound("click");
 
   if (match.mode === "online") {
     sendNet({
@@ -667,14 +643,14 @@ function updateScoreboardUI() {
   document.getElementById("name-p1").textContent = match.names[1];
   document.getElementById("pts-p0").textContent = match.scores[0];
   document.getElementById("pts-p1").textContent = match.scores[1];
-  document.getElementById("round-badge").textContent = `ROUND ${match.round}`;
+  document.getElementById("round-badge").textContent = `Round ${match.round}`;
 
-  document.getElementById("role-p0").textContent = match.setterIdx === 0 ? "✏️" : "🔍";
-  document.getElementById("role-p1").textContent = match.setterIdx === 1 ? "✏️" : "🔍";
+  document.getElementById("role-p0").textContent = match.setterIdx === 0 ? "sets" : "guesses";
+  document.getElementById("role-p1").textContent = match.setterIdx === 1 ? "sets" : "guesses";
 
   const activeIdx = match.phase === "PLAYING" ? guesserIdx : match.setterIdx;
-  document.getElementById("score-p0").classList.toggle("active-turn", activeIdx === 0);
-  document.getElementById("score-p1").classList.toggle("active-turn", activeIdx === 1);
+  document.getElementById("score-p0").classList.toggle("active", activeIdx === 0);
+  document.getElementById("score-p1").classList.toggle("active", activeIdx === 1);
 
   const turnBanner = document.getElementById("turn-banner");
   if (match.phase === "PLAYING") {
@@ -707,7 +683,7 @@ function updateSpectateUI() {
 
   if (match.mode === "online" && !isLocalGuesser()) {
     const guesserName = match.names[getGuesserIdx()];
-    text.textContent = `👀 Watching ${guesserName} guess • Word: ${match.secretWord}`;
+    text.textContent = `Watching ${guesserName} guess • Word: ${match.secretWord}`;
     banner.classList.remove("hidden");
   } else {
     banner.classList.add("hidden");
@@ -812,7 +788,6 @@ function applyGuess(letter, isHint = false) {
 
   if (revealLetter(match.secretWord, match.hiddenWord, letter)) {
     if (keyBtn) keyBtn.classList.add("correct");
-    if (!isHint) playSound("correct");
 
     renderWord(true);
 
@@ -826,7 +801,6 @@ function applyGuess(letter, isHint = false) {
     }
   } else {
     if (keyBtn) keyBtn.classList.add("wrong");
-    playSound("wrong");
 
     showHangmanPart(match.mistakes);
     match.mistakes++;
@@ -855,7 +829,6 @@ function useHint() {
   const hintLetter = unrevealed[Math.floor(Math.random() * unrevealed.length)];
 
   match.hintUsed = true;
-  playSound("hint");
   updateHintButton();
   showHintToast(hintLetter);
 
@@ -865,7 +838,7 @@ function useHint() {
 function showHintToast(letter) {
   const hintStatus = document.getElementById("hint-status");
   if (hintStatus) {
-    hintStatus.textContent = `💡 ${letter}`;
+    hintStatus.textContent = `Hint: ${letter}`;
     hintStatus.classList.add("show");
     setTimeout(() => hintStatus.classList.remove("show"), 2400);
   }
@@ -875,10 +848,8 @@ function updateHintButton() {
   const btn = document.getElementById("btn-hint");
   if (!btn) return;
   const canUse = match.phase === "PLAYING" && !match.hintUsed && isLocalGuesser();
-  btn.classList.toggle("disabled", !canUse);
-  btn.innerHTML = match.hintUsed
-    ? `<span>💡</span><span class="hint-count">0</span>`
-    : `<span>💡</span><span class="hint-count">1</span>`;
+  btn.disabled = !canUse;
+  btn.textContent = match.hintUsed ? "Hint (0)" : "Hint (1)";
 }
 
 // ──────────────────────────────────────────────────────────
@@ -893,21 +864,18 @@ function updateMistakesUI() {
   if (bar) {
     bar.style.width = percent + "%";
     if (match.mistakes <= 3) {
-      bar.style.background = "var(--neon-emerald)";
-      bar.style.boxShadow = "0 0 8px var(--neon-emerald)";
+      bar.style.background = "var(--good)";
     } else if (match.mistakes <= 6) {
-      bar.style.background = "var(--neon-amber)";
-      bar.style.boxShadow = "0 0 8px var(--neon-amber)";
+      bar.style.background = "var(--warn)";
     } else {
-      bar.style.background = "var(--neon-crimson)";
-      bar.style.boxShadow = "0 0 8px var(--neon-crimson)";
+      bar.style.background = "var(--bad)";
     }
   }
 
   if (val) {
-    if (match.mistakes <= 3) val.style.color = "var(--neon-emerald)";
-    else if (match.mistakes <= 6) val.style.color = "var(--neon-amber)";
-    else val.style.color = "var(--neon-crimson)";
+    if (match.mistakes <= 3) val.style.color = "var(--good)";
+    else if (match.mistakes <= 6) val.style.color = "var(--warn)";
+    else val.style.color = "var(--bad)";
   }
 }
 
@@ -934,10 +902,9 @@ function endRound(guesserWon) {
   keyboard.classList.remove("locked");
 
   const localWon = match.mode === "local" ? guesserWon : winnerIdx === net.myPlayerIdx;
-  const color = localWon ? "var(--neon-emerald)" : "var(--neon-crimson)";
-  const emoji = localWon ? "🏆" : "💀";
+  const color = localWon ? "var(--good)" : "var(--bad)";
   const winnerName = match.names[winnerIdx];
-  const msg = guesserWon ? `${winnerName} GUESSED IT!` : `${winnerName} SCORES!`;
+  const msg = guesserWon ? `${winnerName} guessed it!` : `${winnerName} scores!`;
 
   if (localWon) {
     playSound("win");
@@ -955,10 +922,6 @@ function endRound(guesserWon) {
   const card = document.createElement("div");
   card.className = `result-card ${localWon ? "win" : "lose"}`;
 
-  const emojiEl = document.createElement("div");
-  emojiEl.className = "result-emoji";
-  emojiEl.textContent = emoji;
-
   const msgEl = document.createElement("div");
   msgEl.className = "result-msg";
   msgEl.style.color = color;
@@ -973,12 +936,11 @@ function endRound(guesserWon) {
 
   const nextBtn = document.createElement("button");
   nextBtn.type = "button";
-  nextBtn.className = "btn-action primary";
-  nextBtn.textContent = "NEXT ROUND (SWAP ROLES)";
+  nextBtn.className = "btn-primary";
+  nextBtn.textContent = "Next round (swap roles)";
   nextBtn.onclick = startNextRound;
 
   actionsEl.appendChild(nextBtn);
-  card.appendChild(emojiEl);
   card.appendChild(msgEl);
   card.appendChild(wordEl);
   card.appendChild(actionsEl);
@@ -1005,7 +967,6 @@ function revealFullWordOnLoss() {
 }
 
 function startNextRound() {
-  playSound("click");
   const nextRound = match.round + 1;
   const nextSetterIdx = match.setterIdx === 0 ? 1 : 0;
 
@@ -1027,10 +988,8 @@ function startNextRound() {
 // ──────────────────────────────────────────────────────────
 //  Reset Match & Exit Confirm Modals
 // ──────────────────────────────────────────────────────────
-function openConfirmModal(action, icon, title, text, confirmLabel) {
+function openConfirmModal(action, title, text, confirmLabel) {
   pendingConfirmAction = action;
-  playSound("click");
-  document.getElementById("confirm-icon").textContent = icon;
   document.getElementById("confirm-title").textContent = title;
   document.getElementById("confirm-text").textContent = text;
   document.getElementById("confirm-ok-btn").textContent = confirmLabel;
@@ -1040,21 +999,20 @@ function openConfirmModal(action, icon, title, text, confirmLabel) {
 function promptRestartMatch() {
   const desc =
     match.mode === "online"
-      ? "Reset scores to 0 – 0 and restart Round 1 for both players?"
-      : "Reset scores to 0 – 0 and start fresh from Round 1?";
-  openConfirmModal("restart", "🔄", "Reset match?", desc, "Reset");
+      ? "Scores will be reset for both players."
+      : "Scores will be reset.";
+  openConfirmModal("restart", "Restart game?", desc, "Restart");
 }
 
 function promptExitGame() {
   const desc =
     match.mode === "online"
-      ? "Leave the online room and return to the main menu?"
-      : "Return to the main menu? Current scores will be lost.";
-  openConfirmModal("exit", "🚪", "Exit to menu?", desc, "Exit");
+      ? "You will leave the room."
+      : "Scores will be lost.";
+  openConfirmModal("exit", "Exit game?", desc, "Exit");
 }
 
 function closeConfirmModal() {
-  playSound("click");
   document.getElementById("confirm-overlay").classList.add("hidden");
 }
 

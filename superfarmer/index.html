@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src wss://broker.emqx.io:8084 wss://broker.hivemq.com:8884; img-src 'self' data:; worker-src blob:; object-src 'none'; base-uri 'self'"
+      content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; connect-src wss://broker.emqx.io:8084 wss://broker.hivemq.com:8884; img-src 'self' data:; worker-src blob:; object-src 'none'; base-uri 'self'"
     />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link
@@ -13,127 +13,96 @@
     />
     <title>Super Farmer</title>
     <meta name="description" content="Clean and simple digital edition of the classic board game Super Farmer." />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="../shared/base.css">
     <link rel="stylesheet" href="style.css" />
   </head>
   <body>
 
-    <!-- ===== START SCREEN ===== -->
-    <div id="startScreen">
-      <a class="back-link" href="../index.html">← All Games</a>
-      <div class="start-glow-bg"></div>
-      <div class="start-animals">
-        <span>🐰</span><span>🐑</span><span>🐷</span><span>🐮</span><span>🐴</span>
-      </div>
-      <h1 class="start-logo">Super Farmer</h1>
-      <div class="start-subtitle">Collect 1 of each animal to win</div>
+    <canvas id="confettiCanvas" class="confetti"></canvas>
+    <div id="floatingDeltaContainer"></div>
 
+    <!-- Start screen -->
+    <div id="startScreen" class="start-screen">
       <div class="start-card">
-        <div class="start-field-group">
-          <label>Game Mode</label>
-          <div class="mode-selector">
-            <button class="mode-btn selected" id="mode2p" onclick="selectMode('2p')">
-              <span class="mode-icon">👥</span>
-              <span class="mode-title">Local 2P</span>
-            </button>
-            <button class="mode-btn" id="modeOnline" onclick="selectMode('online')">
-              <span class="mode-icon">🌐</span>
-              <span class="mode-title">Online 2P</span>
-            </button>
-            <button class="mode-btn" id="modeAI" onclick="selectMode('ai')">
-              <span class="mode-icon">🤖</span>
-              <span class="mode-title">vs AI</span>
-            </button>
-          </div>
+        <a class="back-link" href="../index.html">← All games</a>
+        <h1>Super Farmer</h1>
+
+        <div class="tabs">
+          <button class="active" id="mode2p" type="button" onclick="selectMode('2p')">One device</button>
+          <button id="modeOnline" type="button" onclick="selectMode('online')">Online</button>
+          <button id="modeAI" type="button" onclick="selectMode('ai')">Computer</button>
         </div>
 
-        <div class="start-field-group">
-          <label for="player1Name" id="player1NameLabel"><span class="label-dot p1-dot"></span> Player 1</label>
-          <input class="start-input" id="player1Name" type="text" value="Player 1" maxlength="16" placeholder="Name..." />
-        </div>
-
-        <div class="start-field-group" id="player2NameWrap">
-          <label for="player2Name"><span class="label-dot p2-dot"></span> Player 2</label>
-          <input class="start-input" id="player2Name" type="text" value="Player 2" maxlength="16" placeholder="Name..." />
-        </div>
-
-        <!-- Online Lobby Panel (shown only in Online 2P mode) -->
-        <div id="onlinePanel" class="online-panel" style="display: none;">
-          <div class="online-tabs" id="onlineTabs">
-            <button class="online-tab active" id="tabCreate" type="button" onclick="selectOnlineTab('create')">Create Room</button>
-            <button class="online-tab" id="tabJoin" type="button" onclick="selectOnlineTab('join')">Join Room</button>
-          </div>
-
-          <div id="onlineCreateView" class="online-view">
-            <button class="btn-start" id="btnCreateRoom" type="button" onclick="createOnlineRoom()">🌐 CREATE ROOM</button>
-
-            <div id="roomWaitingBox" class="room-waiting-box" style="display: none;">
-              <div class="room-code-label">Share this code or link with your friend:</div>
-              <div class="room-code-display" id="roomCodeDisplay">-----</div>
-              <div class="room-copy-actions">
-                <button class="btn-copy" type="button" onclick="copyRoomCode()">📋 Copy Code</button>
-                <button class="btn-copy btn-copy-primary" type="button" onclick="copyInviteLink()">🔗 Copy Link</button>
-              </div>
-              <div class="waiting-indicator">
-                <span class="waiting-spinner"></span>
-                <span>Waiting for Player 2 to join...</span>
-              </div>
-              <button class="btn-cancel-host" type="button" onclick="cancelOnlineLobby()">Cancel</button>
+            <div class="field">
+              <label for="player1Name" id="player1NameLabel">Player 1</label>
+              <input type="text" id="player1Name" placeholder="Player 1" maxlength="16" autocomplete="off" spellcheck="false" />
             </div>
-          </div>
+            <div class="field" id="player2NameWrap">
+              <label for="player2Name">Player 2</label>
+              <input type="text" id="player2Name" placeholder="Player 2" maxlength="16" autocomplete="off" spellcheck="false" />
+            </div>
 
-          <div id="onlineJoinView" class="online-view" style="display: none;">
-            <input class="start-input room-code-input" id="joinRoomCodeInput" type="text" maxlength="12" placeholder="Enter room code (e.g. K7M3P)" autocomplete="off" />
-            <button class="btn-start" id="btnJoinRoom" type="button" onclick="joinOnlineRoom()">🚀 JOIN ROOM</button>
-          </div>
+        <div id="onlinePanel" class="stack" style="display: none;">
+            <div class="tabs" id="onlineTabs">
+              <button class="active" id="tabCreate" type="button" onclick="selectOnlineTab('create')">Create room</button>
+              <button id="tabJoin" type="button" onclick="selectOnlineTab('join')">Join room</button>
+            </div>
 
-          <div id="onlineStatus" class="online-status" style="display: none;"></div>
+            <div id="onlineCreateView" class="stack">
+              <button class="btn-primary" id="btnCreateRoom" type="button" onclick="createOnlineRoom()">Create room</button>
+              <div id="roomWaitingBox" class="room-box" style="display: none;">
+                <span class="muted">Room code</span>
+                <span class="room-code" id="roomCodeDisplay">-----</span>
+                <div class="button-row">
+                  <button type="button" onclick="copyRoomCode()">Copy code</button>
+                  <button type="button" onclick="copyInviteLink()">Copy link</button>
+                </div>
+                <span class="muted">Waiting for the other player...</span>
+                <button type="button" onclick="cancelOnlineLobby()">Cancel</button>
+              </div>
+            </div>
+
+            <div id="onlineJoinView" class="stack" style="display: none;">
+              <div class="field">
+              <label for="joinRoomCodeInput">Room code</label>
+              <input type="text" id="joinRoomCodeInput" class="code-input" placeholder="K7M3P" maxlength="12" autocomplete="off" spellcheck="false" />
+            </div>
+              <button class="btn-primary" id="btnJoinRoom" type="button" onclick="joinOnlineRoom()">Join room</button>
+            </div>
+
+            <div id="onlineStatus" class="status" style="display: none;"></div>
         </div>
 
-        <button class="btn-start" id="localStartBtn" onclick="startGame()">🌾 PLAY</button>
+        <button class="btn-primary" id="localStartBtn" type="button" onclick="startGame()">Start game</button>
       </div>
     </div>
 
-    <!-- ===== CONFETTI & FLOATING DELTAS ===== -->
-    <canvas id="confettiCanvas"></canvas>
-    <div id="floatingDeltaContainer"></div>
-
-    <!-- ===== MAIN GAME SCREEN ===== -->
-    <div id="gameScreen" class="turn-p1">
-
-      <!-- Minimal Top Bar -->
-      <header class="game-header">
-        <div class="game-title-wrap">
-          <div class="game-title">🌾 Super Farmer</div>
-          <span class="online-room-pill" id="onlineRoomPill" style="display: none;">🟢 Online</span>
+    <!-- Game -->
+    <div id="gameScreen" class="game-shell" style="display: none;">
+      <header class="topbar">
+        <div class="topbar-group">
+          <span class="topbar-title">Super Farmer</span>
+          <span class="muted" id="onlineRoomPill" style="display: none;"></span>
         </div>
-
-        <div class="turn-badge" id="turnBadge">
-          <span class="turn-dot"></span>
-          <span id="turnBadgeText">Player 1's Turn</span>
-        </div>
-
-        <div class="header-right">
-          <button class="header-btn" id="bankToggleBtn" onclick="toggleBank()" title="Show/Hide Bank Stock">🏦 Bank</button>
-          <button class="header-btn" onclick="toggleRules()" title="Game Rules">📖 Rules</button>
-          <button class="header-btn" id="restartMatchBtn" onclick="promptRestartMatch()" title="Restart Current Match">🔄 Restart</button>
-          <button class="header-btn header-btn-danger" id="exitGameBtn" onclick="promptExitGame()" title="Exit to Main Menu">🚪 Exit</button>
-          <button class="icon-btn" id="soundToggleBtn" onclick="toggleSound()" title="Toggle Sound"><span id="soundIcon">🔊</span></button>
-          <button class="icon-btn" id="fullscreenToggleBtn" onclick="toggleFullscreen()" title="Toggle Fullscreen"><span id="fullscreenIcon">⛶</span></button>
+        <div class="topbar-group">
+          <button id="bankToggleBtn" type="button" onclick="toggleBank()">Bank</button>
+          <button type="button" onclick="toggleRules()">Rules</button>
+          <button id="restartMatchBtn" type="button" onclick="promptRestartMatch()">Restart</button>
+          <button id="exitGameBtn" type="button" onclick="promptExitGame()">Exit</button>
+          <button id="fullscreenToggleBtn" type="button" onclick="toggleFullscreen()" aria-label="Fullscreen" title="Fullscreen">⛶</button>
+          <button id="soundToggleBtn" type="button" onclick="toggleSound()" aria-label="Sound" title="Sound"><span id="soundIcon">🔊</span></button>
         </div>
       </header>
 
       <!-- Opponent Disconnect Banner (Online mode only) -->
-      <div class="disconnect-banner" id="disconnectBanner" style="display: none;">
-        <span id="disconnectBannerText">⚠️ Opponent disconnected from the room.</span>
-        <button class="btn-banner-menu" type="button" onclick="restartToStartScreen()">Back to Menu</button>
+      <div class="banner" id="disconnectBanner" style="display: none;">
+        <span id="disconnectBannerText">The other player left.</span>
+        <button type="button" onclick="restartToStartScreen()">Exit</button>
       </div>
 
       <!-- Collapsible Bank Strip (Hidden by default to reduce clutter) -->
-      <section class="bank-strip" id="bankStrip" style="display: none;" aria-label="Bank Stock">
-        <span class="bank-label">🏦 Bank:</span>
+      <section class="bank-strip panel" id="bankStrip" style="display: none;" aria-label="Bank Stock">
+        <span class="bank-label">Bank:</span>
         <div class="bank-items" id="herdDisplay"></div>
       </section>
 
@@ -141,20 +110,20 @@
       <main class="game-area">
 
         <!-- Player 1 -->
-        <section id="p1Card" class="player-card player-1 active">
+        <section id="p1Card" class="player-card panel active">
           <div class="player-header">
             <div class="player-identity">
               <span class="player-avatar" id="p1Avatar">🧑‍🌾</span>
               <span class="player-name" id="p1Label">Player 1</span>
             </div>
             <div class="player-header-right">
-              <span class="goal-pill" id="p1-progress-label" title="Collected species">0 / 5</span>
-              <span class="turn-pill" id="p1TurnTag">TURN</span>
+              <span class="muted" id="p1-progress-label" title="Collected species">0 / 5</span>
+              <span class="muted" id="p1TurnTag">Turn</span>
             </div>
           </div>
 
-          <div class="progress-bar-wrap">
-            <div class="progress-bar" id="p1-progress"></div>
+          <div class="progress-track">
+            <div class="progress-fill" id="p1-progress"></div>
           </div>
 
           <!-- 5 Main Species (Emoji + Count + Checkmark) -->
@@ -165,18 +134,18 @@
             <div class="dog-pill" id="slot-p1-smallDog" title="Small Dog — blocks Fox (🦊)">
               <span class="dog-emoji">🐕</span>
               <span class="dog-count" id="p1-smallDog">0</span>
-              <span class="dog-vs">vs 🦊</span>
+              <span class="muted">vs 🦊</span>
             </div>
             <div class="dog-pill" id="slot-p1-bigDog" title="Big Dog — blocks Wolf (🐺)">
               <span class="dog-emoji">🐩</span>
               <span class="dog-count" id="p1-bigDog">0</span>
-              <span class="dog-vs">vs 🐺</span>
+              <span class="muted">vs 🐺</span>
             </div>
           </div>
         </section>
 
         <!-- Center Action Panel (Dice + Single Clear Action Button) -->
-        <section id="mainContainer" class="center-panel">
+        <section id="mainContainer" class="center-panel panel">
           <div class="dice-row">
             <div class="die" id="die1" title="Die 1 (has Wolf 🐺)">
               <span class="die-face">🎲</span>
@@ -186,30 +155,30 @@
             </div>
           </div>
 
-          <div class="dice-result-text" id="diceResult">Roll the dice!</div>
-          <div class="dice-sub-text" id="diceSubText"></div>
+          <div class="dice-result-text" id="diceResult"></div>
+          <div class="dice-sub-text muted" id="diceSubText"></div>
 
           <!-- Single Primary Action Button (Switches between ROLL DICE and END TURN) -->
-          <button class="btn-primary-action mode-roll" id="primaryActionBtn" onclick="handlePrimaryAction()">
-            🎲 ROLL DICE
+          <button class="btn-primary" id="primaryActionBtn" onclick="handlePrimaryAction()">
+            Roll dice
           </button>
         </section>
 
         <!-- Player 2 -->
-        <section id="p2Card" class="player-card player-2">
+        <section id="p2Card" class="player-card panel">
           <div class="player-header">
             <div class="player-identity">
               <span class="player-avatar" id="p2Avatar">🧑‍🌾</span>
               <span class="player-name" id="p2Label">Player 2</span>
             </div>
             <div class="player-header-right">
-              <span class="goal-pill" id="p2-progress-label" title="Collected species">0 / 5</span>
-              <span class="turn-pill" id="p2TurnTag">WAIT</span>
+              <span class="muted" id="p2-progress-label" title="Collected species">0 / 5</span>
+              <span class="muted" id="p2TurnTag">Waiting</span>
             </div>
           </div>
 
-          <div class="progress-bar-wrap">
-            <div class="progress-bar" id="p2-progress"></div>
+          <div class="progress-track">
+            <div class="progress-fill" id="p2-progress"></div>
           </div>
 
           <!-- 5 Main Species -->
@@ -220,12 +189,12 @@
             <div class="dog-pill" id="slot-p2-smallDog" title="Small Dog — blocks Fox (🦊)">
               <span class="dog-emoji">🐕</span>
               <span class="dog-count" id="p2-smallDog">0</span>
-              <span class="dog-vs">vs 🦊</span>
+              <span class="muted">vs 🦊</span>
             </div>
             <div class="dog-pill" id="slot-p2-bigDog" title="Big Dog — blocks Wolf (🐺)">
               <span class="dog-emoji">🐩</span>
               <span class="dog-count" id="p2-bigDog">0</span>
-              <span class="dog-vs">vs 🐺</span>
+              <span class="muted">vs 🐺</span>
             </div>
           </div>
         </section>
@@ -233,11 +202,11 @@
       </main>
 
       <!-- Smart Trade Bar (Shows ONLY available trades by default!) -->
-      <section class="trade-bar" id="exchangeSection" aria-label="Trade">
+      <section class="trade-bar panel" id="exchangeSection" aria-label="Trade">
         <div class="trade-bar-header">
           <div class="trade-bar-title">
-            <span>🔄 Trade</span>
-            <span class="market-owner-pill" id="marketOwnerPill">Player 1</span>
+            <span>Trade</span>
+            <span class="muted" id="marketOwnerPill">Player 1</span>
           </div>
           <button class="link-btn" id="toggleAllTradesBtn" onclick="toggleShowAllTrades()">
             Show all rates ▾
@@ -248,9 +217,9 @@
       </section>
 
       <!-- Compact 1-Line Last Move + Expandable History -->
-      <section class="history-bar">
+      <section class="panel">
         <div class="last-move-row" onclick="toggleHistory()">
-          <span class="last-move-label">Last move:</span>
+          <span class="muted">Last move:</span>
           <div class="last-move-text" id="lastMoveText">Game started</div>
           <button class="link-btn" id="historyToggleBtn" type="button">History ▾</button>
         </div>
@@ -261,85 +230,50 @@
 
     </div>
 
-    <!-- ===== WINNER SCREEN ===== -->
-    <div id="winnerScreen">
-      <div class="winner-content">
-        <div class="winner-trophy">🏆</div>
-        <div class="winner-title">VICTORY!</div>
-        <div class="winner-name" id="winnerName">Player 1 wins!</div>
-        <div class="winner-animals-celebration">
-          <span>🐰</span><span>🐑</span><span>🐷</span><span>🐮</span><span>🐴</span>
-        </div>
-        <div class="winner-actions">
-          <button class="btn-restart" id="winnerPrimaryBtn" onclick="handleWinnerPlayAgain()">🔄 Play Again</button>
-          <button class="btn-restart-secondary" id="winnerMenuBtn" style="display: none;" onclick="restartToStartScreen()">🏠 Leave Room</button>
+    <!-- Winner -->
+    <div id="winnerScreen" class="overlay" style="display: none;">
+      <div class="dialog">
+        <h2>Game over</h2>
+        <p id="winnerName"></p>
+        <div class="button-row">
+          <button id="winnerMenuBtn" type="button" style="display: none;" onclick="restartToStartScreen()">Exit</button>
+          <button class="btn-primary" id="winnerPrimaryBtn" type="button" onclick="handleWinnerPlayAgain()">Play again</button>
         </div>
       </div>
     </div>
 
-    <!-- ===== RULES MODAL ===== -->
-    <div id="rulesModal" onclick="closeRulesOnBg(event)">
-      <div class="rules-content">
-        <div class="rules-modal-header">
-          <h2>📖 How to Play</h2>
-          <button class="modal-close-x" onclick="toggleRules()">✕</button>
+    <!-- Rules -->
+    <div id="rulesModal" class="overlay" style="display: none;" onclick="closeRulesOnBg(event)">
+      <div class="dialog wide">
+        <h2>Rules</h2>
+        <ul class="rules-list">
+          <li>Collect at least one 🐰 🐑 🐷 🐮 🐴 to win.</li>
+          <li>You can trade before or after rolling.</li>
+          <li>Your animals and the dice are counted together. Every pair of the same animal gives one new.</li>
+          <li>🐺 eats everything except 🐴, small dogs included. 🐩 stops it.</li>
+          <li>🦊 eats all 🐰. 🐕 stops it.</li>
+        </ul>
+        <h3>Trade rates, both ways</h3>
+        <div class="rates-grid">
+          <span>6 🐰 = 1 🐑</span>
+          <span>2 🐑 = 1 🐷</span>
+          <span>3 🐷 = 1 🐮</span>
+          <span>2 🐮 = 1 🐴</span>
+          <span>1 🐑 = 1 🐕</span>
+          <span>1 🐮 = 1 🐩</span>
         </div>
-
-        <div class="rules-body">
-          <section class="rule-block">
-            <h3>🎯 Goal</h3>
-            <p>Be the first to have at least <strong>1 of each</strong>: 🐰 Rabbit, 🐑 Sheep, 🐷 Pig, 🐮 Cow, 🐴 Horse.</p>
-          </section>
-
-          <section class="rule-block">
-            <h3>🎲 On Your Turn</h3>
-            <ol class="rules-list">
-              <li>Click <strong>ROLL DICE</strong> (you can also trade before or after rolling).</li>
-              <li><strong>Breeding:</strong> Add your farm animals + dice of that species. Every full pair (÷ 2) gives <strong>+1 new animal</strong> from the bank (no breeding occurs if a predator is rolled).</li>
-              <li>Click <strong>END TURN</strong> when ready.</li>
-            </ol>
-          </section>
-
-          <section class="rule-block">
-            <h3>🐺 Predators &amp; Dogs</h3>
-            <div class="predator-cards">
-              <div class="predator-card wolf-card">
-                <div class="predator-head">🐺 Wolf</div>
-                <p>Eats all animals except 🐴 Horses (including 🐕 Small Dogs). Blocked by 🐩 <strong>Big Dog</strong>.</p>
-              </div>
-              <div class="predator-card fox-card">
-                <div class="predator-head">🦊 Fox</div>
-                <p>Eats all 🐰 Rabbits. Blocked by 🐕 <strong>Small Dog</strong>.</p>
-              </div>
-            </div>
-          </section>
-
-          <section class="rule-block">
-            <h3>🔄 Exchange Rates (both ways)</h3>
-            <div class="rates-grid">
-              <span>6 🐰 = 1 🐑</span>
-              <span>2 🐑 = 1 🐷</span>
-              <span>3 🐷 = 1 🐮</span>
-              <span>2 🐮 = 1 🐴</span>
-              <span>1 🐑 = 1 🐕</span>
-              <span>1 🐮 = 1 🐩</span>
-            </div>
-          </section>
-        </div>
-
-        <button class="close-modal" onclick="toggleRules()">Got it</button>
+        <button class="btn-primary" type="button" onclick="toggleRules()">Close</button>
       </div>
     </div>
 
-    <!-- ===== CONFIRM ACTION MODAL (RESTART / EXIT) ===== -->
-    <div id="confirmResetModal" style="display: none;" onclick="closeResetOnBg(event)">
-      <div class="confirm-content">
-        <div class="confirm-icon" id="confirmModalIcon">🔄</div>
-        <h3 id="confirmModalTitle">Restart match?</h3>
-        <p id="confirmModalText">Current progress will be lost.</p>
-        <div class="confirm-actions">
-          <button class="btn-modal-cancel" onclick="closeResetModal()">Cancel</button>
-          <button class="btn-modal-confirm" id="confirmModalBtn" onclick="confirmModalAction()">Restart</button>
+    <!-- Confirm dialog -->
+    <div id="confirmResetModal" class="overlay" style="display: none;" onclick="closeResetOnBg(event)">
+      <div class="dialog">
+        <h2 id="confirmModalTitle">Restart game?</h2>
+        <p id="confirmModalText"></p>
+        <div class="button-row">
+          <button type="button" onclick="closeResetModal()">Cancel</button>
+          <button class="btn-primary" id="confirmModalBtn" type="button" onclick="confirmModalAction()">Restart</button>
         </div>
       </div>
     </div>

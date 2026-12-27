@@ -23,6 +23,9 @@
   const onlineSetupView = document.getElementById('online-setup-view');
 
   // Online UI
+  const tabCreate = document.getElementById('tab-create');
+  const tabJoin = document.getElementById('tab-join');
+  const joinView = document.getElementById('join-view');
   const onlineEntry = document.getElementById('online-entry');
   const onlineLobby = document.getElementById('online-lobby');
   const onlinePlayerNameInput = document.getElementById('online-player-name');
@@ -53,17 +56,19 @@
   const restartBtnLabel = document.getElementById('restart-btn-label');
   const soundToggleBtn = document.getElementById('sound-toggle-btn');
   const soundIcon = document.getElementById('sound-icon');
-  const setupRulesBtn = document.getElementById('setup-rules-btn');
   const gameRulesBtn = document.getElementById('game-rules-btn');
   const rulesModal = document.getElementById('rules-modal');
   const closeRulesBtn = document.getElementById('close-rules-btn');
-  const closeRulesX = document.getElementById('close-rules-x');
+
+  const confirmOverlay = document.getElementById('confirm-overlay');
+  const confirmTitle = document.getElementById('confirm-title');
+  const confirmCancelBtn = document.getElementById('confirm-cancel-btn');
+  const confirmOkBtn = document.getElementById('confirm-ok-btn');
 
   const scoreboardList = document.getElementById('scoreboard-list');
   const speedPills = document.getElementById('speed-pills');
 
   const victoryModal = document.getElementById('victory-modal');
-  const winnerTitle = document.getElementById('winner-title');
   const winnerMessage = document.getElementById('winner-message');
   const victoryRestartBtn = document.getElementById('victory-restart-btn');
 
@@ -73,19 +78,11 @@
   const sound = new SoundPlayer('ludo_muted');
   const confetti = new Confetti(
     document.getElementById('confetti-canvas'),
-    ['#ef233c', '#3b82f6', '#22c55e', '#facc15', '#ffffff', '#c084fc']
+    ['#c8352b', '#2f62b5', '#3a8a3f', '#e8b820']
   );
 
   const SOUNDS = {
-    roll: Array.from({ length: 6 }, (_, i) => ({
-      freq: [220 + (5 - i) * 55, 60],
-      at: Math.pow(i / 5, 1.4) * 0.42,
-      length: 0.045,
-      volume: 0.09
-    })),
-    move: [{ freq: [320, 580], length: 0.09, wave: 'sine', volume: 0.08 }],
     capture: [{ freq: [420, 95], length: 0.25, wave: 'sawtooth', volume: 0.11 }],
-    home: arpeggio([523.25, 659.25, 783.99], 0.07, { length: 0.18 }),
     win: arpeggio([523.25, 659.25, 783.99, 1046.5], 0.11, { length: 0.35, volume: 0.12 })
   };
 
@@ -96,13 +93,27 @@
   function toggleSound() {
     sound.toggle();
     updateSoundUI();
-    playSound('move');
   }
 
   function updateSoundUI() {
     if (!soundToggleBtn || !soundIcon) return;
     soundIcon.textContent = sound.muted ? '🔇' : '🔊';
     soundToggleBtn.classList.toggle('is-muted', sound.muted);
+  }
+
+  // Resolves to true when the player confirms
+  function askConfirm(question, okLabel) {
+    confirmTitle.textContent = question;
+    confirmOkBtn.textContent = okLabel;
+    confirmOverlay.classList.remove('hidden');
+    return new Promise(resolve => {
+      const close = (result) => {
+        confirmOverlay.classList.add('hidden');
+        resolve(result);
+      };
+      confirmOkBtn.onclick = () => close(true);
+      confirmCancelBtn.onclick = () => close(false);
+    });
   }
 
   function openRulesModal() {
@@ -164,15 +175,16 @@
     const room = normalizeRoomCode(params.get('room'));
     if (getRoomBroker(room, ROOM_CODE_LENGTH) !== -1) {
       switchModeTab('online');
+      selectOnlineTab('join');
       joinRoomCodeInput.value = room;
-      setOnlineStatus(`Room ${room} ready — enter your name and click Join.`);
+      setOnlineStatus(`Room ${room} is ready to join.`);
     }
   }
 
   function initUIListeners() {
-    tabLocal.addEventListener('click', () => {
+    tabLocal.addEventListener('click', async () => {
       if (online.active) {
-        if (!confirm('Leave the current online room?')) return;
+        if (!await askConfirm('Leave the room?', 'Leave')) return;
         disconnectOnline();
       } else if (online.client || online.joinTimeout || online.helloInterval) {
         disconnectOnline(false);
@@ -186,6 +198,9 @@
     tabOnline.addEventListener('click', () => {
       switchModeTab('online');
     });
+
+    tabCreate.addEventListener('click', () => selectOnlineTab('create'));
+    tabJoin.addEventListener('click', () => selectOnlineTab('join'));
 
     startBtn.addEventListener('click', handleStartLocalGame);
     rollBtn.addEventListener('click', handleHumanRoll);
@@ -202,10 +217,8 @@
 
     restartGameBtn.addEventListener('click', handleRestartOrLeave);
     soundToggleBtn.addEventListener('click', toggleSound);
-    setupRulesBtn.addEventListener('click', openRulesModal);
     gameRulesBtn.addEventListener('click', openRulesModal);
     closeRulesBtn.addEventListener('click', closeRulesModal);
-    closeRulesX.addEventListener('click', closeRulesModal);
     rulesModal.addEventListener('click', (e) => {
       if (e.target === rulesModal) closeRulesModal();
     });
@@ -230,13 +243,14 @@
     });
 
     document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') confirmCancelBtn.click();
       if (e.key === 'Escape' && !rulesModal.classList.contains('hidden')) {
         closeRulesModal();
         return;
       }
       if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'BUTTON')) return;
       if (e.code === 'Space' || e.code === 'Enter') {
-        if (state.phase === 'PLAYING' && !rollBtn.disabled && isMyTurn() && rulesModal.classList.contains('hidden')) {
+        if (state.phase === 'PLAYING' && !rollBtn.disabled && isMyTurn() && rulesModal.classList.contains('hidden') && confirmOverlay.classList.contains('hidden')) {
           e.preventDefault();
           handleHumanRoll();
         }
@@ -261,11 +275,11 @@
       }
     });
 
-    copyCodeBtn.addEventListener('click', () => copyText(online.roomCode, copyCodeBtn, 'Copied!'));
+    copyCodeBtn.addEventListener('click', () => copyText(online.roomCode, copyCodeBtn, 'Copied'));
     copyLinkBtn.addEventListener('click', () => {
       const url = new URL(window.location.href);
       url.searchParams.set('room', online.roomCode);
-      copyText(url.toString(), copyLinkBtn, 'Link Copied!');
+      copyText(url.toString(), copyLinkBtn, 'Copied');
     });
   }
 
@@ -335,7 +349,7 @@
     if (isValidColor(colorKey)) {
       eventToast.style.borderColor = `var(--${colorKey}-color)`;
     } else {
-      eventToast.style.borderColor = 'rgba(255,255,255,0.25)';
+      eventToast.style.borderColor = '';
     }
     eventToast.classList.remove('hidden');
 
@@ -369,12 +383,19 @@
     if (!msg) {
       onlineStatusMsg.classList.add('hidden');
       onlineStatusMsg.textContent = '';
-      onlineStatusMsg.classList.remove('is-error');
+      onlineStatusMsg.classList.remove('error');
       return;
     }
     onlineStatusMsg.textContent = msg;
-    onlineStatusMsg.classList.toggle('is-error', isError);
+    onlineStatusMsg.classList.toggle('error', isError);
     onlineStatusMsg.classList.remove('hidden');
+  }
+
+  function selectOnlineTab(tab) {
+    tabCreate.classList.toggle('active', tab === 'create');
+    tabJoin.classList.toggle('active', tab === 'join');
+    createRoomBtn.classList.toggle('hidden', tab !== 'create');
+    joinView.classList.toggle('hidden', tab !== 'join');
   }
 
   function showOnlineEntry() {
@@ -487,7 +508,7 @@
           yellow: { mode: 'open',  name: '',       senderId: null }
         };
         setOnlineStatus('');
-        lobbyConnectionStatus.textContent = 'Room ready — share the code or link with friends!';
+        lobbyConnectionStatus.textContent = 'Waiting for the other players...';
         showOnlineLobby();
       },
       () => {
@@ -753,7 +774,6 @@
     renderPawns();
 
     if (isValidColor(msg.enteredHome)) {
-      playSound('home');
       showToast('Piece Home!', msg.enteredHome);
     }
     if (msg.captureEvent && isValidColor(msg.captureEvent.attacker)) {
@@ -802,7 +822,7 @@
       } else if (isBot) {
         nameEl.textContent = `${PLAYERS_CFG[color].colorName} Bot`;
       } else if (slot.mode === 'open') {
-        nameEl.textContent = 'Open Slot';
+        nameEl.textContent = 'Open';
         nameEl.classList.add('is-open');
       } else {
         nameEl.textContent = 'Off';
@@ -812,12 +832,12 @@
 
       if (color === online.myColor) {
         const youBadge = document.createElement('span');
-        youBadge.className = 'lobby-badge badge-you';
+        youBadge.className = 'muted';
         youBadge.textContent = online.isHost ? 'Host · You' : 'You';
         header.appendChild(youBadge);
       } else if (slot.senderId && slot.senderId === online.hostSenderId) {
         const hostBadge = document.createElement('span');
-        hostBadge.className = 'lobby-badge';
+        hostBadge.className = 'muted';
         hostBadge.textContent = 'Host';
         header.appendChild(hostBadge);
       }
@@ -858,7 +878,7 @@
 
     if (online.isHost) {
       startOnlineBtn.disabled = activeCount < 2;
-      startOnlineBtn.textContent = activeCount < 2 ? 'Need 2+ Players' : 'Start Game';
+      startOnlineBtn.textContent = activeCount < 2 ? 'Need 2+ players' : 'Start game';
     }
   }
 
@@ -912,30 +932,17 @@
     const toPx = (val) => val * 100 + 50;
     let svgHtml = '';
 
-    // Defs: warm wood gradient, subtle drop shadow, crisp arrowhead
+    // Arrowhead for the direction arrows
     svgHtml += `
       <defs>
-        <linearGradient id="boardWood" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stop-color="#ebd5b3" />
-          <stop offset="50%" stop-color="#dfbe8e" />
-          <stop offset="100%" stop-color="#cfa66e" />
-        </linearGradient>
-        <radialGradient id="centerGlow" cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stop-color="#fff8ea" stop-opacity="0.7" />
-          <stop offset="100%" stop-color="#d4b07a" stop-opacity="0" />
-        </radialGradient>
-        <filter id="fieldShadow" x="-15%" y="-15%" width="130%" height="130%">
-          <feDropShadow dx="0" dy="2" stdDeviation="2" flood-color="#2b1b0e" flood-opacity="0.22" />
-        </filter>
         <marker id="arrowhead" markerWidth="10" markerHeight="7" refX="7" refY="3.5" orient="auto">
           <polygon points="0 0, 10 3.5, 0 7" fill="#3a2718" />
         </marker>
       </defs>
     `;
 
-    // Board background with warm walnut border
-    svgHtml += `<rect x="6" y="6" width="1088" height="1088" fill="url(#boardWood)" stroke="#4a311d" stroke-width="12" rx="28" />`;
-    svgHtml += `<rect x="18" y="18" width="1064" height="1064" fill="none" stroke="rgba(255,248,232,0.35)" stroke-width="3" rx="20" />`;
+    // Board with a brown border
+    svgHtml += `<rect x="6" y="6" width="1088" height="1088" fill="#ecd9b4" stroke="#4a311d" stroke-width="12" rx="28" />`;
 
     // Symmetrical colored corner base pads (centered on 170/930, 220x220)
     const basePads = [
@@ -948,8 +955,7 @@
       svgHtml += `<rect x="${pad.x}" y="${pad.y}" width="220" height="220" rx="32" fill="${pad.color}" fill-opacity="0.14" stroke="${pad.color}" stroke-opacity="0.38" stroke-width="3" />`;
     });
 
-    // Subtle center emblem
-    svgHtml += `<circle cx="${toPx(5)}" cy="${toPx(5)}" r="54" fill="url(#centerGlow)" />`;
+    // Center
     svgHtml += `<circle cx="${toPx(5)}" cy="${toPx(5)}" r="34" fill="#f7ead4" stroke="#4a311d" stroke-width="4" />`;
     svgHtml += `<polygon points="550,524 557,542 576,542 561,553 566,571 550,560 534,571 539,553 524,542 543,542" fill="#4a311d" opacity="0.72" />`;
 
@@ -978,12 +984,11 @@
     svgHtml += `</g>`;
 
     // Base Pockets
-    svgHtml += `<g filter="url(#fieldShadow)">`;
+    svgHtml += `<g>`;
     PLAYER_KEYS.forEach(key => {
       const cfg = PLAYERS_CFG[key];
       cfg.basePockets.forEach(pos => {
         svgHtml += `<circle cx="${toPx(pos.x)}" cy="${toPx(pos.y)}" r="38" fill="${cfg.colorHex}" stroke="#2b1b0e" stroke-width="5" />`;
-        svgHtml += `<circle cx="${toPx(pos.x)}" cy="${toPx(pos.y)}" r="28" fill="none" stroke="rgba(255,255,255,0.28)" stroke-width="2" />`;
       });
     });
 
@@ -1008,7 +1013,6 @@
       const cfg = PLAYERS_CFG[key];
       cfg.homePath.forEach(pos => {
         svgHtml += `<circle cx="${toPx(pos.x)}" cy="${toPx(pos.y)}" r="${R}" fill="${cfg.colorHex}" stroke="#2b1b0e" stroke-width="4.5" />`;
-        svgHtml += `<circle cx="${toPx(pos.x)}" cy="${toPx(pos.y)}" r="25" fill="none" stroke="rgba(255,255,255,0.3)" stroke-width="2" />`;
       });
     });
     svgHtml += `</g>`;
@@ -1055,33 +1059,36 @@
 
     if (online.active) {
       gameRoomBadge.classList.remove('hidden');
-      gameRoomCodeText.textContent = `Room: ${online.roomCode}`;
-      gameMyColorTag.textContent = `You: ${PLAYERS_CFG[online.myColor].colorName}`;
-      restartBtnLabel.textContent = online.isHost ? 'Lobby' : 'Leave';
+      gameRoomCodeText.textContent = `Room ${online.roomCode}`;
+      gameMyColorTag.textContent = `you are ${PLAYERS_CFG[online.myColor].colorName.toLowerCase()}`;
+      restartBtnLabel.textContent = online.isHost ? 'Lobby' : 'Exit';
     } else {
       gameRoomBadge.classList.add('hidden');
-      restartBtnLabel.textContent = 'Menu';
+      restartBtnLabel.textContent = 'Exit';
     }
 
     createPawnElements();
     startPlayerTurn();
   }
 
-  function handleRestartOrLeave() {
+  async function handleRestartOrLeave() {
+    const wasOnline = online.active;
+    const question = !wasOnline ? 'Exit game?' : online.isHost ? 'Return everyone to the lobby?' : 'Leave the game?';
+    if (!await askConfirm(question, wasOnline && online.isHost ? 'Return' : 'Exit')) return;
+    // The room may have closed while the dialog was open
+    if (online.active !== wasOnline || gameScreen.classList.contains('hidden')) return;
+
     if (online.active) {
       if (online.isHost) {
-        if (!confirm('Return all players to the online lobby?')) return;
         sendNet({ type: 'RETURN_TO_LOBBY', slots: online.slots });
         returnToOnlineLobby();
       } else {
-        if (!confirm('Leave this online game?')) return;
         disconnectOnline();
         resetToSetup();
         switchModeTab('online');
         showOnlineEntry();
       }
     } else {
-      if (!confirm('Restart and return to setup?')) return;
       resetToSetup();
     }
   }
@@ -1206,8 +1213,8 @@
     if (player.type === 'human') {
       if (isMyTurn()) {
         rollBtn.disabled = false;
-        rollBtn.textContent = 'Roll Dice';
-        turnMessage.textContent = online.active ? 'Your turn — roll dice' : 'Roll dice';
+        rollBtn.textContent = 'Roll dice';
+        turnMessage.textContent = online.active ? 'Your turn' : '';
       } else {
         rollBtn.disabled = true;
         rollBtn.textContent = 'Waiting...';
@@ -1259,7 +1266,6 @@
 
   function animateDiceRoll(finalValue, callback) {
     isAnimating = true;
-    playSound('roll');
     diceCube.className = 'dice-cube rolling';
 
     diceTimer1 = setTimeout(() => {
@@ -1295,7 +1301,7 @@
         if (player.type === 'human') {
           if (isMyTurn()) {
             rollBtn.disabled = false;
-            rollBtn.textContent = 'Roll Again';
+            rollBtn.textContent = 'Roll again';
           }
         } else if (isAuthority()) {
           scheduleTurnAction(handleAIRoll, currentSpeed.rollDelay);
@@ -1321,7 +1327,7 @@
       if (player.type === 'human') {
         if (isMyTurn()) {
           turnMessage.textContent = `Pick a piece (+${val})`;
-          rollBtn.textContent = `Pick a Piece (+${val})`;
+          rollBtn.textContent = `Pick a piece (+${val})`;
           highlightSelectablePawns(validMoves);
         } else {
           turnMessage.textContent = `${player.name} choosing (+${val})`;
@@ -1419,7 +1425,6 @@
       const coords = coordsPath[i];
 
       await new Promise(resolve => {
-        playSound('move');
         if (el) {
           setPawnElementCoords(el, coords);
         }
@@ -1451,7 +1456,6 @@
     const captureEvent = result ? result.captureEvent : null;
 
     if (enteredHome) {
-      playSound('home');
       showToast('Piece Home!', enteredHome);
     }
     if (captureEvent) {
@@ -1496,10 +1500,10 @@
 
       const pawns = state.pawns.filter(p => p.playerId === key);
       const card = document.createElement('div');
-      card.className = `score-card ${key}`;
+      card.className = `score-card panel ${key}`;
 
       if (state.getActivePlayerKey() === key && state.phase === 'PLAYING') {
-        card.classList.add('active-turn');
+        card.classList.add('active');
       }
 
       const info = document.createElement('div');
@@ -1513,11 +1517,11 @@
       nameSpan.textContent = player.name;
 
       const typeTag = document.createElement('span');
-      typeTag.className = 'score-type-tag';
+      typeTag.className = 'muted';
       if (online.active && key === online.myColor) {
-        typeTag.textContent = 'YOU';
+        typeTag.textContent = 'You';
       } else {
-        typeTag.textContent = player.type === 'human' ? 'P' : 'BOT';
+        typeTag.textContent = player.type === 'human' ? '' : 'Bot';
       }
 
       info.appendChild(dot);
@@ -1547,9 +1551,9 @@
       const totalSteps = pawns.reduce((acc, p) => acc + Math.max(0, p.stepCount + 1), 0);
       const pct = Math.min(100, Math.round((totalSteps / (4 * 40)) * 100));
       const progressTrack = document.createElement('div');
-      progressTrack.className = 'score-progress-track';
+      progressTrack.className = 'progress-track';
       const progressFill = document.createElement('div');
-      progressFill.className = 'score-progress-fill';
+      progressFill.className = 'progress-fill';
       progressFill.style.width = `${pct}%`;
       progressTrack.appendChild(progressFill);
 
@@ -1563,13 +1567,12 @@
     playSound('win');
     confetti.start();
     const winner = state.players[state.winner];
-    winnerTitle.textContent = 'Victory!';
     winnerMessage.textContent = '';
     const strong = document.createElement('strong');
     strong.textContent = winner ? winner.name : 'Player';
     winnerMessage.appendChild(strong);
-    winnerMessage.appendChild(document.createTextNode(' got all pieces home!'));
-    victoryRestartBtn.textContent = online.active ? 'Back to Lobby' : 'Play Again';
+    winnerMessage.appendChild(document.createTextNode(' wins!'));
+    victoryRestartBtn.textContent = online.active ? 'Back to lobby' : 'Play again';
     victoryModal.classList.remove('hidden');
   }
 

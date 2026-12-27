@@ -16,7 +16,7 @@ Hangman, Ludo and Super Farmer in the browser. Play on one device, or online wit
 - Online rooms with a code and an invite link, no account needed.
 - Computer opponents in Ludo and Super Farmer.
 - In online Ludo, a bot takes over when a guest leaves.
-- Works on phones and desktop, with sound effects generated in the browser.
+- Works on phones and desktop.
 
 ## Quick start
 
@@ -44,7 +44,7 @@ npm test    # Node.js 22 or newer, no dependencies
 hangman/       logic.js: rules, script.js: interface
 ludo/          src/game.js: rules and bot, src/app.js: interface
 superfarmer/   logic.js: rules and computer player, script.js: interface
-shared/        online rooms, sound and confetti
+shared/        common styles, online rooms, sound and confetti
 tests/         rules and networking tests (node:test)
 ```
 

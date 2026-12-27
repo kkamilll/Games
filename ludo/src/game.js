@@ -51,8 +51,8 @@ const TRACK = [
 const PLAYERS_CFG = {
   red: {
     colorName: 'Red',
-    colorHex: '#e51b24',
-    lightHex: '#ff8a8a',
+    colorHex: '#c8352b',
+    lightHex: '#f0b4ae',
     startIndex: 0,
     homePath: [{x:1, y:5}, {x:2, y:5}, {x:3, y:5}, {x:4, y:5}],
     basePockets: [{x:0.7, y:0.7}, {x:1.7, y:0.7}, {x:0.7, y:1.7}, {x:1.7, y:1.7}],
@@ -60,8 +60,8 @@ const PLAYERS_CFG = {
   },
   blue: {
     colorName: 'Blue',
-    colorHex: '#1b4de5',
-    lightHex: '#7288ff',
+    colorHex: '#2f62b5',
+    lightHex: '#b3c8ea',
     startIndex: 9,
     homePath: [{x:5, y:1}, {x:5, y:2}, {x:5, y:3}, {x:5, y:4}],
     basePockets: [{x:8.3, y:0.7}, {x:9.3, y:0.7}, {x:8.3, y:1.7}, {x:9.3, y:1.7}],
@@ -69,8 +69,8 @@ const PLAYERS_CFG = {
   },
   green: {
     colorName: 'Green',
-    colorHex: '#1ba824',
-    lightHex: '#66e066',
+    colorHex: '#3a8a3f',
+    lightHex: '#b5dbb3',
     startIndex: 18,
     homePath: [{x:9, y:5}, {x:8, y:5}, {x:7, y:5}, {x:6, y:5}],
     basePockets: [{x:8.3, y:8.3}, {x:9.3, y:8.3}, {x:8.3, y:9.3}, {x:9.3, y:9.3}],
@@ -78,8 +78,8 @@ const PLAYERS_CFG = {
   },
   yellow: {
     colorName: 'Yellow',
-    colorHex: '#f5d41b',
-    lightHex: '#ffff7a',
+    colorHex: '#e8b820',
+    lightHex: '#f7e39a',
     startIndex: 27,
     homePath: [{x:5, y:9}, {x:5, y:8}, {x:5, y:7}, {x:5, y:6}],
     basePockets: [{x:0.7, y:8.3}, {x:1.7, y:8.3}, {x:0.7, y:9.3}, {x:1.7, y:9.3}],
